@@ -143,7 +143,7 @@ export async function runInit(dir = '.') {
       pkgPath,
       JSON.stringify(
         {
-          name: business.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'my-openbear',
+          name: business.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'my-openbear',
           private: true,
           type: 'module',
           scripts: { chat: 'openbear chat', start: 'openbear start' },

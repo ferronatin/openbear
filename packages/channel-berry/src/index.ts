@@ -1,3 +1,4 @@
+import { mkdirSync } from 'node:fs';
 import { BerryProtocol, type IncomingMessage } from 'berryprotocol';
 import type { Channel, ContactId, InboundHandler, InboundMessage, Logger, OutboundMessage } from '@openbear/core';
 
@@ -84,6 +85,8 @@ export class BerryChannel implements Channel {
   async start(onMessage: InboundHandler): Promise<void> {
     const dir = this.opts.dataDir ?? '.openbear/whatsapp';
     const log = this.opts.logger;
+    // BerryProtocol opens its database without creating the folder first.
+    if (!this.opts.client) mkdirSync(`${dir}/auth`, { recursive: true });
     const client: BerryLike =
       this.opts.client ??
       new BerryProtocol({

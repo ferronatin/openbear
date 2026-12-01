@@ -27,7 +27,21 @@ export async function makeLLM(cfg: ResolvedConfig): Promise<LLM> {
   const provider = chatgptProvider(cfg);
   const status = await provider.status();
   if (!status.connected) throw new Error('Not signed in to ChatGPT. Run `npx openbear login` first.');
-  return provider;
+  const wanted = cfg.model.model;
+  if (!wanted) return provider;
+  let available: string[] = [];
+  try {
+    available = (await provider.listModels()).map(m => m.id);
+  } catch {
+    return provider; // can't check: try the configured model anyway
+  }
+  if (!available.length || available.includes(wanted)) return provider;
+  console.warn(
+    `\x1b[33m⚠ The model "${wanted}" is not available on this ChatGPT account${status.plan ? ` (${status.plan})` : ''}.\x1b[0m\n` +
+      `  Available: ${available.join(', ')}\n` +
+      `  Using ${bold(available[0])} for now. Change "model" in openbear.config.ts (or remove it) to pick one.\n`
+  );
+  return chatgptProvider({ model: { ...cfg.model, model: available[0] } });
 }
 
 export async function runLogin() {

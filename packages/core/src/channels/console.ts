@@ -34,11 +34,16 @@ export class ConsoleChannel implements Channel {
 
   async start(onMessage: InboundHandler): Promise<void> {
     this.rl = createInterface({ input: this.opts.input ?? process.stdin, output: this.opts.output ?? process.stdout, terminal: false });
-    this.write(dim('Type a message and press Enter. Ctrl+C to quit.\n\n'));
+    this.write(dim('Type a message and press Enter. /exit to quit.\n\n'));
     let n = 0;
     this.rl.on('line', line => {
       const text = line.trim();
       if (!text) return;
+      if (/^\/(exit|quit|sair)$/i.test(text)) {
+        this.rl?.close();
+        process.kill(process.pid, 'SIGINT'); // same clean shutdown as Ctrl+C
+        return;
+      }
       const pick = /^\d+$/.test(text) ? this.lastOptions[Number(text) - 1] : undefined;
       void onMessage({
         id: `console-${++n}`,
