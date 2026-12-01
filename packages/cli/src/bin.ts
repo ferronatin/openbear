@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { Agent, ConfigError, ConsoleChannel, FileStore, InMemoryStore, consoleLogger, resolveConfig } from '@openbear/core';
 import { BerryChannel } from '@openbear/channel-berry';
@@ -6,7 +7,7 @@ import { loadConfig } from './load.js';
 import { runInit } from './init.js';
 import { explainAuthError, makeLLM, runLogin, runLogout, runModels } from './account.js';
 
-const VERSION = '0.1.0';
+const VERSION: string = createRequire(import.meta.url)('../package.json').version;
 
 const HELP = `\x1b[35m🐻 OpenBear ${VERSION}\x1b[0m — open source AI agent for WhatsApp
 
