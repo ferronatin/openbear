@@ -31,7 +31,7 @@ export function renderConfig(a: Answers): string {
   const model = [`provider: ${q(p.provider)}`, ...(a.model ? [`model: ${q(a.model)}`] : []), ...(p.baseURL ? [`baseURL: ${q(p.baseURL)}`] : [])].join(', ');
   const pt = a.language.toLowerCase().startsWith('pt');
   return `import { readFileSync } from 'node:fs';
-import { defineConfig } from 'openbear';
+import { defineConfig } from '@openbear/cli';
 
 export default defineConfig({
   name: ${q(a.name)},
@@ -147,7 +147,7 @@ export async function runInit(dir = '.') {
           private: true,
           type: 'module',
           scripts: { chat: 'openbear chat', start: 'openbear start' },
-          dependencies: { openbear: '^0.1.0' }
+          dependencies: { '@openbear/cli': '^0.1.0' }
         },
         null,
         2

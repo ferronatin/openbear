@@ -5,10 +5,10 @@
 > 🇧🇷 [Leia em português](#português)
 
 ```bash
-npx openbear init      # answers a few questions, creates the config
+npx @openbear/cli init   # answers a few questions, creates the config
 npm install
-npm run chat           # try it in the terminal
-npm start              # scan the QR code with WhatsApp
+npm run chat             # try it in the terminal
+npm start                # scan the QR code with WhatsApp
 ```
 
 ## Features
@@ -24,11 +24,11 @@ npm start              # scan the QR code with WhatsApp
 
 ## Configure
 
-`npx openbear init` creates `openbear.config.ts`, `knowledge.md` and `.env`:
+`npx @openbear/cli init` creates `openbear.config.ts`, `knowledge.md` and `.env`:
 
 ```ts
 import { readFileSync } from 'node:fs';
-import { defineConfig } from 'openbear';
+import { defineConfig } from '@openbear/cli';
 
 export default defineConfig({
   name: 'Bia',
@@ -60,6 +60,8 @@ API keys go in `.env`: `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` or `OPENBEAR_API_KE
 
 ## Sign in with ChatGPT (no API key)
 
+Run these inside your project, after `npm install` (the CLI installs an `openbear` command):
+
 ```bash
 npx openbear login     # shows a code: open auth.openai.com/codex/device, sign in, type it
 npx openbear models    # account, plan and available models
@@ -78,7 +80,7 @@ Tokens are stored encrypted (AES-256-GCM) in `.openbear/secrets/`, with the key 
 ## Custom tools
 
 ```ts
-import { defineTool } from 'openbear';
+import { defineTool } from '@openbear/cli';
 
 const checkSlots = defineTool<{ day: string }>({
   name: 'check_free_slots',
@@ -95,7 +97,7 @@ Built-in tools: `send_options` (buttons or list), `remember` (save a fact), `han
 ## Plugins
 
 ```ts
-import { definePlugin } from 'openbear';
+import { definePlugin } from '@openbear/cli';
 
 const logToSheet = definePlugin({
   name: 'log-to-sheet',
@@ -108,7 +110,7 @@ const logToSheet = definePlugin({
 ## Use it as a library
 
 ```ts
-import { Agent, FileStore, createLLM, BerryChannel } from 'openbear';
+import { Agent, FileStore, createLLM, BerryChannel } from '@openbear/cli';
 
 const agent = new Agent({
   config,
@@ -161,10 +163,10 @@ MIT © Felipe Ferronato Krokoiz
 **Agente de IA open source para WhatsApp.** Conecte um número, dê uma personalidade e as informações do seu negócio, e o OpenBear atende seus clientes: dúvidas, agendamentos, pedidos. Quando não consegue ajudar, passa a conversa pra uma pessoa.
 
 ```bash
-npx openbear init      # responde algumas perguntas e cria a configuração
+npx @openbear/cli init   # responde algumas perguntas e cria a configuração
 npm install
-npm run chat           # testa no terminal
-npm start              # escaneie o QR code com o WhatsApp
+npm run chat             # testa no terminal
+npm start                # escaneie o QR code com o WhatsApp
 ```
 
 - Funciona com **qualquer modelo**: Anthropic, OpenAI, OpenRouter, Groq, Ollama, ou **sua conta do ChatGPT sem API key** (`npx openbear login`, não oficial).

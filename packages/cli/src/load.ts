@@ -25,7 +25,7 @@ export async function loadConfig(cwd = process.cwd(), file?: string): Promise<{ 
   }
   const path = file ? resolve(cwd, file) : findConfigFile(cwd);
   if (!path || !existsSync(path)) {
-    throw new Error('No openbear.config.ts found here. Run `npx openbear init` first.');
+    throw new Error('No openbear.config.ts found here. Run `npx @openbear/cli init` first.');
   }
   const jiti = createJiti(import.meta.url, { interopDefault: true, moduleCache: false });
   const mod = (await jiti.import(path)) as { default?: OpenBearConfig } | OpenBearConfig;
