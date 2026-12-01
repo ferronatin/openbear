@@ -30,7 +30,7 @@ jobs:
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
-          set -e
+          set -eo pipefail
           for pkg in core provider-chatgpt channel-berry cli; do
             name=$(node -p "require('./packages/$pkg/package.json').name")
             version=$(node -p "require('./packages/$pkg/package.json').version")
@@ -38,6 +38,14 @@ jobs:
               echo "⏭  $name@$version already published"
             else
               echo "📦 publishing $name@$version"
-              npm publish --workspace "packages/$pkg" --access public --provenance
+              if ! npm publish --workspace "packages/$pkg" --access public --provenance 2>&1 | tee /tmp/publish.log; then
+                # npm can take a while to show a new package, or hold it for review:
+                # treat "already published" as done instead of failing the whole run.
+                if grep -qiE "previously published|cannot publish over" /tmp/publish.log; then
+                  echo "⏭  $name@$version was already on npm"
+                else
+                  exit 1
+                fi
+              fi
             fi
           done

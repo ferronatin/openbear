@@ -17,7 +17,7 @@ describe('init templates', () => {
       apiKey: '',
       owner: '5511999990000'
     });
-    expect(out).toContain(`import { defineConfig } from 'openbear';`);
+    expect(out).toContain(`import { defineConfig } from '@openbear/cli';`);
     expect(out).toContain('baseURL: "http://localhost:11434/v1"');
     expect(out).toContain('atendente virtual de Barbearia do Leo');
     expect(out).toContain('owners: ["5511999990000"]');
@@ -44,6 +44,6 @@ export default cfg;
 
   it('explains what to do when there is no config', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'openbear-cli-'));
-    await expect(loadConfig(dir)).rejects.toThrow('npx openbear init');
+    await expect(loadConfig(dir)).rejects.toThrow('npx @openbear/cli init');
   });
 });

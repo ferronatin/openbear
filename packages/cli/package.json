@@ -1,5 +1,5 @@
 {
-  "name": "openbear",
+  "name": "@openbear/cli",
   "version": "0.1.0",
   "description": "OpenBear — open source AI agent for WhatsApp. CLI: openbear init | chat | start.",
   "license": "MIT",
@@ -15,7 +15,7 @@
   },
   "type": "module",
   "bin": {
-    "openbear": "./dist/bin.js"
+    "openbear": "dist/bin.js"
   },
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

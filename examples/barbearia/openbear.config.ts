@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { defineConfig, defineTool } from 'openbear';
+import { defineConfig, defineTool } from '@openbear/cli';
 
 // Example: a custom tool the agent can call. Replace with your own calendar/API.
 const checkSlots = defineTool<{ day: string }>({
