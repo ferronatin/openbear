@@ -13,7 +13,7 @@ npm start              # scan the QR code with WhatsApp
 
 ## Features
 
-- **Any model**: Anthropic, OpenAI, OpenRouter, Groq, Ollama, LM Studio (anything OpenAI-compatible).
+- **Any model**: Anthropic, OpenAI, OpenRouter, Groq, Ollama, LM Studio (anything OpenAI-compatible), or **your ChatGPT account with no API key** (`openbear login`).
 - **WhatsApp buttons and lists**: the agent offers time slots, products and menus as tappable options (via [BerryProtocol](https://github.com/BerrySDK/BerryProtocol)).
 - **Memory per contact**: recent history plus long-term facts ("prefers evenings") for each customer.
 - **Human handoff**: on a keyword or when the model decides, the bot goes quiet in that chat and alerts the owners.
@@ -57,6 +57,23 @@ The agent only states facts that are in `knowledge.md`: hours, prices, address, 
 | `plugins` | Extend the agent |
 
 API keys go in `.env`: `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` or `OPENBEAR_API_KEY`.
+
+## Sign in with ChatGPT (no API key)
+
+```bash
+npx openbear login     # shows a code: open auth.openai.com/codex/device, sign in, type it
+npx openbear models    # account, plan and available models
+npx openbear logout
+```
+
+```ts
+model: { provider: 'chatgpt' }                    // your account's default model
+model: { provider: 'chatgpt', model: 'model-id' } // pick one from `openbear models`
+```
+
+Tokens are stored encrypted (AES-256-GCM) in `.openbear/secrets/`, with the key in `.openbear/secrets/master.key` (mode 600) or in `OPENBEAR_MASTER_KEY`. Sessions refresh themselves.
+
+> ⚠️ **Unofficial.** This uses the same device-code login and private backend as OpenAI's Codex CLI, not a public API. It can stop working at any time, it counts against your ChatGPT plan's limits, and running a business's customer-facing bot on a personal ChatGPT plan may go against OpenAI's terms. For production, use an API key.
 
 ## Custom tools
 
@@ -115,6 +132,7 @@ await agent.start();
 ```
 packages/
   core/            @openbear/core: agent loop, LLM providers, memory, tools, terminal channel
+  provider-chatgpt/ @openbear/provider-chatgpt: ChatGPT login (device code, no API key)
   channel-berry/   @openbear/channel-berry: WhatsApp via BerryProtocol
   cli/             openbear: CLI (init, chat, start) + re-exports everything
 examples/
@@ -149,7 +167,7 @@ npm run chat           # testa no terminal
 npm start              # escaneie o QR code com o WhatsApp
 ```
 
-- Funciona com **qualquer modelo**: Anthropic, OpenAI, OpenRouter, Groq, Ollama.
+- Funciona com **qualquer modelo**: Anthropic, OpenAI, OpenRouter, Groq, Ollama, ou **sua conta do ChatGPT sem API key** (`npx openbear login`, não oficial).
 - Manda **botões e listas** do WhatsApp (horários, produtos, cardápio).
 - **Memória por contato** e **passagem pra humano** por palavra-chave ou decisão do agente.
 - **Comandos do dono** pelo seu WhatsApp: `/pause <número> [minutos]`, `/resume <número>`, `/status`.

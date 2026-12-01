@@ -1,0 +1,20 @@
+{
+  "name": "@openbear/provider-chatgpt",
+  "version": "0.1.0",
+  "description": "Use OpenBear with your ChatGPT account (device-code login, no API key). Unofficial backend.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": ["dist"],
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "@openbear/core": "0.1.0"
+  }
+}

@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 import { resolve } from 'node:path';
-import { Agent, ConfigError, ConsoleChannel, FileStore, InMemoryStore, consoleLogger, createLLM, resolveConfig } from '@openbear/core';
+import { Agent, ConfigError, ConsoleChannel, FileStore, InMemoryStore, consoleLogger, resolveConfig } from '@openbear/core';
 import { BerryChannel } from '@openbear/channel-berry';
 import { loadConfig } from './load.js';
 import { runInit } from './init.js';
+import { explainAuthError, makeLLM, runLogin, runLogout, runModels } from './account.js';
 
 const VERSION = '0.1.0';
 
@@ -13,6 +14,9 @@ Usage:
   openbear init [dir]      Create openbear.config.ts, knowledge.md and .env
   openbear chat            Talk to your agent in the terminal (nothing is sent to WhatsApp)
   openbear start           Connect to WhatsApp and start answering
+  openbear login           Use your ChatGPT account instead of an API key (unofficial)
+  openbear logout          Forget the ChatGPT login
+  openbear models          Show the ChatGPT login and the models it offers
 
 Options:
   -c, --config <file>      Config file (default: openbear.config.ts)
@@ -50,6 +54,10 @@ async function main() {
     return;
   }
 
+  if (args.cmd === 'login') return runLogin();
+  if (args.cmd === 'logout') return runLogout();
+  if (args.cmd === 'models') return runModels();
+
   if (args.cmd !== 'chat' && args.cmd !== 'start') {
     console.error(`Unknown command "${args.cmd}".\n`);
     console.log(HELP);
@@ -59,7 +67,7 @@ async function main() {
 
   const { config } = await loadConfig(process.cwd(), args.config);
   const resolved = resolveConfig(config);
-  const llm = createLLM(resolved.model);
+  const llm = await makeLLM(resolved);
 
   let agent: Agent;
   if (args.cmd === 'chat') {
@@ -84,7 +92,9 @@ async function main() {
 }
 
 main().catch(err => {
-  if (err instanceof ConfigError) console.error(`\x1b[31m${err.message}\x1b[0m`);
+  const auth = explainAuthError(err);
+  if (auth) console.error(`\x1b[31m${auth}\x1b[0m`);
+  else if (err instanceof ConfigError) console.error(`\x1b[31m${err.message}\x1b[0m`);
   else console.error(err instanceof Error ? `\x1b[31m${err.message}\x1b[0m` : err);
   process.exit(1);
 });

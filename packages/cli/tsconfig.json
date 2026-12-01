@@ -3,5 +3,5 @@
   "compilerOptions": { "rootDir": "src", "outDir": "dist" },
   "include": ["src"],
   "exclude": ["src/**/*.test.ts"],
-  "references": [{ "path": "../core" }, { "path": "../channel-berry" }]
+  "references": [{ "path": "../core" }, { "path": "../provider-chatgpt" }, { "path": "../channel-berry" }]
 }

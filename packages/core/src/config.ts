@@ -84,8 +84,9 @@ export function resolveConfig(config: OpenBearConfig): ResolvedConfig {
   if (!config.persona?.trim()) problems.push('`persona` is required.');
   if (!config.model) problems.push('`model` is required.');
   else {
-    if (config.model.provider !== 'openai' && config.model.provider !== 'anthropic') problems.push('`model.provider` must be "openai" or "anthropic".');
-    if (!config.model.model?.trim()) problems.push('`model.model` is required (e.g. "gpt-4o-mini" or "claude-sonnet-5-5").');
+    const p = config.model.provider;
+    if (p !== 'openai' && p !== 'anthropic' && p !== 'chatgpt') problems.push('`model.provider` must be "openai", "anthropic" or "chatgpt".');
+    if (p !== 'chatgpt' && !config.model.model?.trim()) problems.push('`model.model` is required (e.g. "claude-haiku-5-5").');
   }
   if (config.whatsapp?.authMethod === 'pairing_code' && !config.whatsapp.phoneNumber) {
     problems.push('`whatsapp.phoneNumber` is required when `whatsapp.authMethod` is "pairing_code".');

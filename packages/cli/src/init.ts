@@ -3,7 +3,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 
-type Provider = 'openai' | 'anthropic' | 'openrouter' | 'ollama';
+type Provider = 'chatgpt' | 'openai' | 'anthropic' | 'openrouter' | 'ollama';
 
 interface Answers {
   name: string;
@@ -16,7 +16,8 @@ interface Answers {
   owner: string;
 }
 
-const PRESETS: Record<Provider, { provider: 'openai' | 'anthropic'; model: string; baseURL?: string; envKey: string }> = {
+const PRESETS: Record<Provider, { provider: 'openai' | 'anthropic' | 'chatgpt'; model: string; baseURL?: string; envKey: string }> = {
+  chatgpt: { provider: 'chatgpt', model: '', envKey: '' },
   anthropic: { provider: 'anthropic', model: 'claude-haiku-5-5', envKey: 'ANTHROPIC_API_KEY' },
   openai: { provider: 'openai', model: '', envKey: 'OPENAI_API_KEY' },
   openrouter: { provider: 'openai', model: '', baseURL: 'https://openrouter.ai/api/v1', envKey: 'OPENBEAR_API_KEY' },
@@ -27,7 +28,7 @@ const q = (s: string) => JSON.stringify(s);
 
 export function renderConfig(a: Answers): string {
   const p = PRESETS[a.provider];
-  const model = [`provider: ${q(p.provider)}`, `model: ${q(a.model)}`, ...(p.baseURL ? [`baseURL: ${q(p.baseURL)}`] : [])].join(', ');
+  const model = [`provider: ${q(p.provider)}`, ...(a.model ? [`model: ${q(a.model)}`] : []), ...(p.baseURL ? [`baseURL: ${q(p.baseURL)}`] : [])].join(', ');
   const pt = a.language.toLowerCase().startsWith('pt');
   return `import { readFileSync } from 'node:fs';
 import { defineConfig } from 'openbear';
@@ -43,7 +44,7 @@ export default defineConfig({
   timezone: ${q(a.timezone)},
   // Everything about the business lives in knowledge.md: hours, prices, address, policies.
   knowledge: readFileSync(new URL('./knowledge.md', import.meta.url), 'utf8'),
-  model: { ${model} },
+  ${a.provider === 'chatgpt' ? `// ChatGPT login (no API key): run \`npx openbear login\`. Unofficial, may stop working.\n  ` : ''}model: { ${model} },
   // Your number (digits, with country code): gets handoff alerts and can use /pause, /resume, /status.
   owners: [${a.owner ? q(a.owner) : ''}],
   handoff: {
@@ -115,10 +116,13 @@ export async function runInit(dir = '.') {
   const business = await ask(rl, pt ? 'Nome do negócio' : 'Business name', pt ? 'Minha Loja' : 'My Store');
   const name = await ask(rl, pt ? 'Nome do atendente' : 'Assistant name', 'Bia');
   const timezone = await ask(rl, pt ? 'Fuso horário' : 'Time zone', Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Sao_Paulo');
-  const providerRaw = (await ask(rl, 'Model provider: anthropic | openai | openrouter | ollama', 'anthropic')).toLowerCase() as Provider;
+  const providerRaw = (await ask(rl, 'Model provider: anthropic | openai | openrouter | ollama | chatgpt (login, no key)', 'anthropic')).toLowerCase() as Provider;
   const provider: Provider = providerRaw in PRESETS ? providerRaw : 'anthropic';
   const preset = PRESETS[provider];
-  const model = await ask(rl, pt ? 'Modelo' : 'Model', preset.model || (provider === 'openrouter' ? 'provider/model-name' : ''));
+  const model =
+    provider === 'chatgpt'
+      ? await ask(rl, pt ? 'Modelo (vazio = o primeiro da sua conta)' : 'Model (empty = your account’s first)')
+      : await ask(rl, pt ? 'Modelo' : 'Model', preset.model || (provider === 'openrouter' ? 'provider/model-name' : ''));
   const apiKey = preset.envKey ? await ask(rl, `${preset.envKey} (${pt ? 'fica só no .env' : 'stays in .env only'})`) : '';
   const owner = (await ask(rl, pt ? 'Seu WhatsApp, só números com DDI (ex. 5511999999999)' : 'Your WhatsApp, digits with country code')).replace(/\D/g, '');
   rl.close();
@@ -154,6 +158,7 @@ export async function runInit(dir = '.') {
   console.log(`\n\x1b[32m✓\x1b[0m ${pt ? 'Pronto! Próximos passos' : 'Done! Next steps'}:\n`);
   if (dir !== '.') console.log(`  cd ${dir}`);
   console.log('  npm install');
+  if (provider === 'chatgpt') console.log(`  npx openbear login   ${pt ? '# entra com sua conta do ChatGPT' : '# sign in with your ChatGPT account'}`);
   console.log(`  ${pt ? 'edite o knowledge.md com as informações do seu negócio' : 'fill in knowledge.md with your business info'}`);
   console.log(`  npm run chat    ${pt ? '# testa no terminal' : '# try it in the terminal'}`);
   console.log(`  npm start       ${pt ? '# conecta no WhatsApp (QR code)' : '# connect to WhatsApp (QR code)'}\n`);
