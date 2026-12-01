@@ -3,8 +3,20 @@
   "version": "0.1.0",
   "description": "OpenBear — open source AI agent for WhatsApp. CLI: openbear init | chat | start.",
   "license": "MIT",
+  "author": "Felipe Ferronato Krokoiz <felipeferronato394@gmail.com>",
+  "homepage": "https://github.com/ferronatin/openbear#readme",
+  "bugs": {
+    "url": "https://github.com/ferronatin/openbear/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ferronatin/openbear.git",
+    "directory": "packages/cli"
+  },
   "type": "module",
-  "bin": { "openbear": "./dist/bin.js" },
+  "bin": {
+    "openbear": "./dist/bin.js"
+  },
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
@@ -13,13 +25,29 @@
       "import": "./dist/index.js"
     }
   },
-  "files": ["dist", "templates"],
-  "keywords": ["whatsapp", "ai", "agent", "chatbot", "llm", "openbear"],
-  "engines": { "node": ">=20" },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "keywords": [
+    "whatsapp",
+    "ai",
+    "agent",
+    "chatbot",
+    "llm",
+    "openbear"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
   "dependencies": {
     "@openbear/core": "0.1.0",
     "@openbear/channel-berry": "0.1.0",
     "@openbear/provider-chatgpt": "0.1.0",
     "jiti": "^2.4.0"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

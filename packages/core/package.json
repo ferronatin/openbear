@@ -3,6 +3,16 @@
   "version": "0.1.0",
   "description": "OpenBear agent core: LLM providers, per-contact memory, tools and the agent loop.",
   "license": "MIT",
+  "author": "Felipe Ferronato Krokoiz <felipeferronato394@gmail.com>",
+  "homepage": "https://github.com/ferronatin/openbear#readme",
+  "bugs": {
+    "url": "https://github.com/ferronatin/openbear/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ferronatin/openbear.git",
+    "directory": "packages/core"
+  },
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -12,6 +22,23 @@
       "import": "./dist/index.js"
     }
   },
-  "files": ["dist"],
-  "engines": { "node": ">=20" }
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "whatsapp",
+    "ai",
+    "agent",
+    "chatbot",
+    "llm",
+    "openbear"
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
 }

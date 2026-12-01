@@ -3,6 +3,16 @@
   "version": "0.1.0",
   "description": "Use OpenBear with your ChatGPT account (device-code login, no API key). Unofficial backend.",
   "license": "MIT",
+  "author": "Felipe Ferronato Krokoiz <felipeferronato394@gmail.com>",
+  "homepage": "https://github.com/ferronatin/openbear#readme",
+  "bugs": {
+    "url": "https://github.com/ferronatin/openbear/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ferronatin/openbear.git",
+    "directory": "packages/provider-chatgpt"
+  },
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -12,9 +22,26 @@
       "import": "./dist/index.js"
     }
   },
-  "files": ["dist"],
-  "engines": { "node": ">=20" },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
   "dependencies": {
     "@openbear/core": "0.1.0"
+  },
+  "keywords": [
+    "whatsapp",
+    "ai",
+    "agent",
+    "chatbot",
+    "llm",
+    "openbear"
+  ],
+  "publishConfig": {
+    "access": "public"
   }
 }
