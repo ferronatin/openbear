@@ -1,0 +1,29 @@
+{
+  "name": "openbear-monorepo",
+  "private": true,
+  "version": "0.1.0",
+  "description": "OpenBear — open source AI agent for WhatsApp",
+  "license": "MIT",
+  "type": "module",
+  "workspaces": [
+    "packages/core",
+    "packages/channel-berry",
+    "packages/cli"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc -b packages/core packages/channel-berry packages/cli",
+    "clean": "tsc -b --clean packages/core packages/channel-berry packages/cli",
+    "test": "vitest run",
+    "typecheck": "tsc -b packages/core packages/channel-berry packages/cli --noEmit",
+    "chat": "node packages/cli/dist/bin.js chat",
+    "start": "node packages/cli/dist/bin.js start"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.7.0",
+    "vitest": "^3.0.0"
+  }
+}

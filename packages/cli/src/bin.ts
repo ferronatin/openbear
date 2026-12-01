@@ -1,0 +1,90 @@
+#!/usr/bin/env node
+import { resolve } from 'node:path';
+import { Agent, ConfigError, ConsoleChannel, FileStore, InMemoryStore, consoleLogger, createLLM, resolveConfig } from '@openbear/core';
+import { BerryChannel } from '@openbear/channel-berry';
+import { loadConfig } from './load.js';
+import { runInit } from './init.js';
+
+const VERSION = '0.1.0';
+
+const HELP = `\x1b[35m🐻 OpenBear ${VERSION}\x1b[0m — open source AI agent for WhatsApp
+
+Usage:
+  openbear init [dir]      Create openbear.config.ts, knowledge.md and .env
+  openbear chat            Talk to your agent in the terminal (nothing is sent to WhatsApp)
+  openbear start           Connect to WhatsApp and start answering
+
+Options:
+  -c, --config <file>      Config file (default: openbear.config.ts)
+  --debug                  Verbose logs
+  -v, --version
+  -h, --help
+`;
+
+function parseArgs(argv: string[]) {
+  const args = { cmd: argv[0], rest: [] as string[], config: undefined as string | undefined, debug: false };
+  for (let i = 1; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === '-c' || a === '--config') args.config = argv[++i];
+    else if (a === '--debug') args.debug = true;
+    else args.rest.push(a);
+  }
+  return args;
+}
+
+async function main() {
+  const argv = process.argv.slice(2);
+  if (!argv.length || argv[0] === '-h' || argv[0] === '--help' || argv[0] === 'help') {
+    console.log(HELP);
+    return;
+  }
+  if (argv[0] === '-v' || argv[0] === '--version') {
+    console.log(VERSION);
+    return;
+  }
+  const args = parseArgs(argv);
+  const logger = consoleLogger(args.debug ? 'debug' : 'info');
+
+  if (args.cmd === 'init') {
+    await runInit(args.rest[0] ?? '.');
+    return;
+  }
+
+  if (args.cmd !== 'chat' && args.cmd !== 'start') {
+    console.error(`Unknown command "${args.cmd}".\n`);
+    console.log(HELP);
+    process.exitCode = 1;
+    return;
+  }
+
+  const { config } = await loadConfig(process.cwd(), args.config);
+  const resolved = resolveConfig(config);
+  const llm = createLLM(resolved.model);
+
+  let agent: Agent;
+  if (args.cmd === 'chat') {
+    const channel = new ConsoleChannel({ botName: resolved.name, contactName: 'You' });
+    agent = new Agent({ config, llm, store: new InMemoryStore(), channel, logger: consoleLogger(args.debug ? 'debug' : 'warn') });
+  } else {
+    const wa = resolved.whatsapp ?? {};
+    const dataDir = resolve(wa.dataDir ?? '.openbear/whatsapp');
+    const channel = new BerryChannel({ sessionId: wa.sessionId, dataDir, authMethod: wa.authMethod, phoneNumber: wa.phoneNumber, logger });
+    agent = new Agent({ config, llm, store: new FileStore(resolve(resolved.memory.dir)), channel, logger });
+    logger.info('Connecting to WhatsApp…');
+  }
+
+  const shutdown = async () => {
+    await agent.stop().catch(() => undefined);
+    process.exit(0);
+  };
+  process.on('SIGINT', shutdown);
+  process.on('SIGTERM', shutdown);
+
+  await agent.start();
+}
+
+main().catch(err => {
+  if (err instanceof ConfigError) console.error(`\x1b[31m${err.message}\x1b[0m`);
+  else console.error(err instanceof Error ? `\x1b[31m${err.message}\x1b[0m` : err);
+  process.exit(1);
+});

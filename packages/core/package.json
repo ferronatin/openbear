@@ -1,0 +1,17 @@
+{
+  "name": "@openbear/core",
+  "version": "0.1.0",
+  "description": "OpenBear agent core: LLM providers, per-contact memory, tools and the agent loop.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": ["dist"],
+  "engines": { "node": ">=20" }
+}
