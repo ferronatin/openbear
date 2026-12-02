@@ -15,6 +15,8 @@ export interface ChatMessage {
   toolCallId?: string;
   /** Present on tool messages: the tool's name. */
   name?: string;
+  /** User messages only: pictures sent with this turn (base64, no data: prefix). */
+  images?: { mimetype: string; data: string }[];
 }
 
 /** JSON Schema describing a tool's arguments. */

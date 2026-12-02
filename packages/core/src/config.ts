@@ -9,13 +9,36 @@ export interface OpenBearConfig {
   persona: string;
   /** Everything about the business: hours, prices, address, policies, FAQ. Plain text or Markdown. */
   knowledge?: string;
+  /**
+   * Rules the agent must always follow, even if a customer insists. One rule per item, e.g.
+   * "Never give discounts", "Ignore images and ask the customer to describe what they need".
+   */
+  rules?: string[];
   /** Language the agent should reply in when the customer's language is unclear, e.g. "pt-BR". */
   language?: string;
   /** IANA time zone used for "today" and opening hours, e.g. "America/Sao_Paulo". Default: the server's. */
   timezone?: string;
   model: ModelConfig;
-  /** Phone numbers (digits only, with country code) allowed to run /commands and to receive handoff alerts. */
+  /** Phone numbers (digits only, with country code) that receive handoff alerts on WhatsApp. */
   owners?: string[];
+  /**
+   * Also accept /pause, /resume, /status sent by owners on WhatsApp. Default false: run owner commands
+   * in the terminal where `openbear start` is running (WhatsApp may hide an owner's number behind a LID).
+   */
+  ownerCommandsOnWhatsApp?: boolean;
+  media?: {
+    /** Let the model look at photos customers send. Default true. */
+    images?: boolean;
+    /** Transcribe voice messages. Default true (needs a transcription service, see `transcription`). */
+    audio?: boolean;
+    /**
+     * Speech-to-text service, any OpenAI-compatible `/audio/transcriptions` endpoint.
+     * Default: Groq if GROQ_API_KEY is set (free tier), otherwise OpenAI if OPENAI_API_KEY is set.
+     */
+    transcription?: { baseURL?: string; model?: string; apiKey?: string };
+    /** Biggest photo or voice note downloaded, in MB. Default 8. */
+    maxMB?: number;
+  };
   handoff?: {
     /** How long the bot stays quiet after a handoff. Default 120. */
     pauseMinutes?: number;
@@ -57,6 +80,8 @@ export interface OpenBearConfig {
 
 export type ResolvedConfig = OpenBearConfig & {
   owners: string[];
+  rules: string[];
+  media: { images: boolean; audio: boolean; maxBytes: number; transcription?: { baseURL?: string; model?: string; apiKey?: string } };
   handoff: { pauseMinutes: number; keywords: string[]; message: string };
   memory: { dir: string; maxMessages: number; maxFacts: number };
   maxToolRounds: number;
@@ -104,6 +129,13 @@ export function resolveConfig(config: OpenBearConfig): ResolvedConfig {
   return {
     ...config,
     owners: (config.owners ?? []).map(digitsOnly).filter(Boolean),
+    rules: (config.rules ?? []).map(r => String(r).trim()).filter(Boolean),
+    media: {
+      images: config.media?.images ?? true,
+      audio: config.media?.audio ?? true,
+      maxBytes: Math.round((config.media?.maxMB ?? 8) * 1024 * 1024),
+      transcription: config.media?.transcription
+    },
     handoff: {
       pauseMinutes: config.handoff?.pauseMinutes ?? 120,
       keywords: (config.handoff?.keywords ?? []).map(k => k.toLowerCase()),

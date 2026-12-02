@@ -45,7 +45,16 @@ export default defineConfig({
   // Everything about the business lives in knowledge.md: hours, prices, address, policies.
   knowledge: readFileSync(new URL('./knowledge.md', import.meta.url), 'utf8'),
   ${a.provider === 'chatgpt' ? `// ChatGPT login (no API key): run \`npx openbear login\`. Unofficial, may stop working.\n  ` : ''}model: { ${model} },
-  // Your number (digits, with country code): gets handoff alerts and can use /pause, /resume, /status.
+  // Rules the agent always follows, even if a customer insists. One per line.
+  rules: [
+    ${pt ? `'Nunca invente preços, horários ou promoções que não estão no knowledge.md.',
+    'Nunca dê descontos.'` : `'Never invent prices, hours or deals that are not in knowledge.md.',
+    'Never give discounts.'`}
+  ],
+  // Photos and voice notes from customers. Voice notes need GROQ_API_KEY (free) or OPENAI_API_KEY in .env.
+  media: { images: true, audio: true },
+  // Your number (digits, with country code): gets an alert on WhatsApp when a customer needs a human.
+  // Owner commands (/chats, /pause, /send...) are typed in the terminal where \`npm start\` runs.
   owners: [${a.owner ? q(a.owner) : ''}],
   handoff: {
     keywords: ${pt ? `['atendente', 'falar com humano', 'pessoa real']` : `['human', 'real person', 'agent please']`},
@@ -125,12 +134,17 @@ export async function runInit(dir = '.') {
       : await ask(rl, pt ? 'Modelo' : 'Model', preset.model || (provider === 'openrouter' ? 'provider/model-name' : ''));
   const apiKey = preset.envKey ? await ask(rl, `${preset.envKey} (${pt ? 'fica só no .env' : 'stays in .env only'})`) : '';
   const owner = (await ask(rl, pt ? 'Seu WhatsApp, só números com DDI (ex. 5511999999999)' : 'Your WhatsApp, digits with country code')).replace(/\D/g, '');
+  const groqKey = await ask(rl, pt ? 'GROQ_API_KEY pra entender áudios (opcional, grátis em console.groq.com)' : 'GROQ_API_KEY to understand voice notes (optional, free at console.groq.com)');
   rl.close();
 
   const answers: Answers = { name, business, language, timezone, provider, model, apiKey, owner };
   await writeFile(join(root, 'openbear.config.ts'), renderConfig(answers));
   await writeFile(join(root, 'knowledge.md'), renderKnowledge(answers));
-  if (preset.envKey) await writeFile(join(root, '.env'), `${preset.envKey}=${apiKey}\n`);
+  const env = [
+    ...(preset.envKey ? [`${preset.envKey}=${apiKey}`] : []),
+    groqKey ? `GROQ_API_KEY=${groqKey}` : `# GROQ_API_KEY=   ${pt ? '(áudios: crie grátis em console.groq.com)' : '(voice notes: free at console.groq.com)'}`
+  ];
+  await writeFile(join(root, '.env'), `${env.join('\n')}\n`);
 
   const gi = join(root, '.gitignore');
   const giText = existsSync(gi) ? await readFile(gi, 'utf8') : '';
@@ -147,7 +161,7 @@ export async function runInit(dir = '.') {
           private: true,
           type: 'module',
           scripts: { chat: 'openbear chat', start: 'openbear start' },
-          dependencies: { '@openbear/cli': '^0.1.0' }
+          dependencies: { '@openbear/cli': '^0.2.0' }
         },
         null,
         2

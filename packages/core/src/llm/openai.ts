@@ -9,8 +9,9 @@ export interface OpenAICompatibleOptions {
   fetch?: typeof fetch;
 }
 
+type OAIPart = { type: 'text'; text: string } | { type: 'image_url'; image_url: { url: string } };
 type OAIMessage =
-  | { role: 'system' | 'user'; content: string }
+  | { role: 'system' | 'user'; content: string | OAIPart[] }
   | { role: 'assistant'; content: string | null; tool_calls?: { id: string; type: 'function'; function: { name: string; arguments: string } }[] }
   | { role: 'tool'; content: string; tool_call_id: string };
 
@@ -24,6 +25,15 @@ function toOpenAI(messages: ChatMessage[]): OAIMessage[] {
         ...(m.toolCalls?.length
           ? { tool_calls: m.toolCalls.map(c => ({ id: c.id, type: 'function' as const, function: { name: c.name, arguments: JSON.stringify(c.arguments) } })) }
           : {})
+      };
+    }
+    if (m.role === 'user' && m.images?.length) {
+      return {
+        role: 'user',
+        content: [
+          { type: 'text', text: m.content || '(image)' },
+          ...m.images.map(img => ({ type: 'image_url' as const, image_url: { url: `data:${img.mimetype};base64,${img.data}` } }))
+        ]
       };
     }
     return { role: m.role, content: m.content };

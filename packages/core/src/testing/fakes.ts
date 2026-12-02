@@ -1,5 +1,5 @@
 import type { CompletionRequest, CompletionResult, LLM } from '../llm/types.js';
-import type { Channel, ContactId, InboundHandler, InboundMessage, OutboundMessage } from '../types.js';
+import { outboundToText, type Channel, type ContactId, type InboundHandler, type InboundMessage, type OutboundMessage } from '../types.js';
 
 /** LLM that replays scripted results and records every request. */
 export class ScriptedLLM implements LLM {
@@ -34,6 +34,6 @@ export class MemoryChannel implements Channel {
     return this.handler!({ id: Math.random().toString(36).slice(2), timestamp: Date.now(), ...msg });
   }
   textsTo(to: string) {
-    return this.sent.filter(s => s.to === to).map(s => (s.message.type === 'text' ? s.message.text : s.message.text));
+    return this.sent.filter(s => s.to === to).map(s => outboundToText(s.message));
   }
 }

@@ -47,8 +47,8 @@ npm start                # scan the QR code with WhatsApp (add --debug for verbo
 </td>
 <td width="50%" valign="top">
 <img src=".github/assets/icon-chat.svg" width="40" height="40" alt=""><br>
-<b>Buttons & lists</b><br>
-<sub>Time slots, products and menus as tappable WhatsApp options, via BerryProtocol.</sub>
+<b>Rich WhatsApp messages</b><br>
+<sub>Buttons, lists, link and copy-code buttons, carousels, images and map pins, via BerryProtocol.</sub>
 </td>
 </tr>
 <tr>
@@ -66,8 +66,8 @@ npm start                # scan the QR code with WhatsApp (add --debug for verbo
 <tr>
 <td width="50%" valign="top">
 <img src=".github/assets/icon-control.svg" width="40" height="40" alt=""><br>
-<b>Owner commands</b><br>
-<sub><code>/pause</code>, <code>/resume</code>, <code>/status</code> straight from your own WhatsApp.</sub>
+<b>Owner console</b><br>
+<sub><code>/chats</code>, <code>/history</code>, <code>/pause</code>, <code>/send</code> in the terminal where the bot runs.</sub>
 </td>
 <td width="50%" valign="top">
 <img src=".github/assets/icon-tools.svg" width="40" height="40" alt=""><br>
@@ -85,6 +85,18 @@ npm start                # scan the QR code with WhatsApp (add --debug for verbo
 <img src=".github/assets/icon-server.svg" width="40" height="40" alt=""><br>
 <b>Self-hosted</b><br>
 <sub>Your server, your data. Conversations are plain JSON files in <code>.openbear/</code>.</sub>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<img src=".github/assets/icon-star.svg" width="40" height="40" alt=""><br>
+<b>Photos & voice notes</b><br>
+<sub>Reads photos customers send and understands voice notes (Groq or OpenAI). Each can be turned off.</sub>
+</td>
+<td width="50%" valign="top">
+<img src=".github/assets/icon-sliders.svg" width="40" height="40" alt=""><br>
+<b>Rules it won't break</b><br>
+<sub>List the business rules once; they lead the prompt and ride along with every customer message.</sub>
 </td>
 </tr>
 </table>
@@ -117,6 +129,8 @@ export default defineConfig({
   timezone: 'America/New_York',
   knowledge: readFileSync(new URL('./knowledge.md', import.meta.url), 'utf8'),
   model: { provider: 'anthropic', model: 'claude-haiku-5-5' },
+  rules: ['Never give discounts.', 'Only book appointments on the hour.'],
+  media: { images: true, audio: true },
   owners: ['15551234567'],
   handoff: { keywords: ['human', 'real person'] }
 });
@@ -128,7 +142,11 @@ The agent only states facts that are in `knowledge.md`: hours, prices, address, 
 |---|---|
 | `model.provider` | `anthropic`, `openai` (any OpenAI-compatible API; set `baseURL`) or `chatgpt` |
 | `model.baseURL` | e.g. `https://openrouter.ai/api/v1`, `http://localhost:11434/v1` (Ollama) |
-| `owners` | Numbers that get handoff alerts and can run `/commands` |
+| `rules` | Rules the agent always follows, even if a customer insists |
+| `media.images` / `media.audio` | Read photos / understand voice notes (default `true`) |
+| `media.transcription` | Speech-to-text (`baseURL`, `model`, `apiKey`). Default: Groq if `GROQ_API_KEY` is set, else OpenAI |
+| `owners` | Numbers that get a WhatsApp alert when a customer needs a human |
+| `ownerCommandsOnWhatsApp` | Also accept owner `/commands` sent on WhatsApp (default `false`: use the terminal) |
 | `handoff.keywords` / `pauseMinutes` / `message` | Instant handoff without calling the model |
 | `memory.dir` / `maxMessages` / `maxFacts` | Where and how much it remembers |
 | `whatsapp.authMethod` | `qr` (default) or `pairing_code` with `whatsapp.phoneNumber` |
@@ -136,7 +154,18 @@ The agent only states facts that are in `knowledge.md`: hours, prices, address, 
 | `tools` / `disableTools` | Add your tools, turn built-in ones off |
 | `plugins` | Extend the agent |
 
-API keys go in `.env`: `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` or `OPENBEAR_API_KEY`.
+API keys go in `.env`: `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` or `OPENBEAR_API_KEY`, plus `GROQ_API_KEY` for voice notes.
+
+### Photos, voice notes and rules
+
+- **Photos** go straight to the model (Claude, GPT and the ChatGPT login all read images). If a model can't, OpenBear retries without the photo.
+- **Voice notes** are transcribed and handed to the model as text. Get a free key at [console.groq.com](https://console.groq.com) and put `GROQ_API_KEY=...` in `.env`.
+- Turn either off with `media: { images: false }` or `media: { audio: false }`: the file isn't downloaded and the agent is told it can't see or hear it.
+- **`rules`** sit at the top of the prompt and a short reminder rides on the newest customer message, where models pay the most attention.
+
+### Owner console
+
+`openbear start` reads commands in the same terminal: `/chats`, `/history <number>`, `/pause <number> [minutes]`, `/resume <number>`, `/send <number> <text>` (reply as the team; the bot steps back), `/status`, `/quit`.
 
 
 ## Sign in with ChatGPT (no API key)

@@ -1,5 +1,5 @@
 import { createInterface, type Interface } from 'node:readline';
-import type { Channel, ContactId, InboundHandler, OptionItem, OutboundMessage } from '../types.js';
+import { numberedOptions, outboundToText, type Channel, type ContactId, type InboundHandler, type OptionItem, type OutboundMessage } from '../types.js';
 
 export interface ConsoleChannelOptions {
   /** Contact id used for you in the terminal. Default `console-user`. */
@@ -58,14 +58,11 @@ export class ConsoleChannel implements Channel {
 
   async send(to: ContactId, message: OutboundMessage): Promise<void> {
     const who = purple(`${this.opts.botName ?? 'OpenBear'}${to !== this.id ? ` → ${to}` : ''}`);
-    if (message.type === 'text') {
-      this.write(`${who}: ${message.text}\n\n`);
-      return;
-    }
-    const options = message.type === 'buttons' ? message.buttons : message.sections.flatMap(s => s.rows);
-    this.lastOptions = options;
-    const lines = options.map((o, i) => `  ${i + 1}. ${o.title}${o.description ? dim(` — ${o.description}`) : ''}`);
-    this.write(`${who}: ${message.text}\n${lines.join('\n')}\n${dim('(type the number to pick)')}\n\n`);
+    const options = numberedOptions(message);
+    if (options.length) this.lastOptions = options;
+    const tag = message.type === 'text' ? '' : dim(`[${message.type}] `);
+    const hint = options.length ? `\n${dim('(type the number to pick)')}` : '';
+    this.write(`${who}: ${tag}${outboundToText(message)}${hint}\n\n`);
   }
 
   async setTyping(): Promise<void> {}

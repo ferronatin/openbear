@@ -2,9 +2,10 @@ import { EventEmitter } from 'node:events';
 import { digitsOnly, resolveConfig, type OpenBearConfig, type ResolvedConfig } from './config.js';
 import type { ChatMessage, LLM, ToolCall } from './llm/types.js';
 import type { ContactState, MemoryStore } from './memory/index.js';
-import { buildSystemPrompt } from './prompt.js';
+import { mimeFromImage, type Transcriber } from './media.js';
+import { buildSystemPrompt, rulesReminder } from './prompt.js';
 import { builtinTools, type Tool, type ToolContext } from './tools/index.js';
-import { consoleLogger, type Channel, type ContactId, type InboundMessage, type Logger, type OutboundMessage } from './types.js';
+import { consoleLogger, outboundToText, type Channel, type ContactId, type InboundMessage, type Logger, type OutboundMessage } from './types.js';
 
 export interface AgentEvents {
   'message.in': [{ contact: ContactState; message: InboundMessage }];
@@ -20,6 +21,8 @@ export interface AgentOptions {
   store: MemoryStore;
   channel: Channel;
   logger?: Logger;
+  /** Speech-to-text for voice notes. Without it, the model is told a voice note it can't hear arrived. */
+  transcriber?: Transcriber;
   /** Override the clock (tests). */
   now?: () => number;
 }
@@ -38,6 +41,7 @@ export class Agent extends EventEmitter<AgentEvents> {
   readonly store: MemoryStore;
   readonly channel: Channel;
   readonly logger: Logger;
+  readonly transcriber?: Transcriber;
   private readonly tools = new Map<string, Tool>();
   private readonly queues = new Map<ContactId, Promise<void>>();
   private readonly now: () => number;
@@ -50,6 +54,7 @@ export class Agent extends EventEmitter<AgentEvents> {
     this.store = opts.store;
     this.channel = opts.channel;
     this.logger = opts.logger ?? consoleLogger();
+    this.transcriber = opts.transcriber;
     this.now = opts.now ?? Date.now;
     const disabled = new Set(this.config.disableTools ?? []);
     for (const t of builtinTools) if (!disabled.has(t.name)) this.addTool(t);
@@ -111,6 +116,19 @@ export class Agent extends EventEmitter<AgentEvents> {
     await this.store.save(c);
   }
 
+  /** Sends a message typed by a person on the team (e.g. from the terminal) and keeps it in the history. */
+  async sendManual(id: ContactId, text: string) {
+    const contact = await this.store.get(id);
+    await this.send(contact, { type: 'text', text });
+    this.pushHistory(contact, { role: 'assistant', content: text });
+    await this.persist(contact);
+  }
+
+  /** Every known contact, most recent conversation first. */
+  async contacts(): Promise<ContactState[]> {
+    return (await this.store.list()).sort((a, b) => b.updatedAt - a.updatedAt);
+  }
+
   isPaused(c: ContactState) {
     return !!c.pausedUntil && c.pausedUntil > this.now();
   }
@@ -141,19 +159,59 @@ export class Agent extends EventEmitter<AgentEvents> {
     this.emit('message.out', { contact, message });
   }
 
+  /** Turns a photo or voice note into what the model gets: a text note and, for photos, the image. */
+  private async readMedia(message: InboundMessage): Promise<{ note?: string; images?: ChatMessage['images'] }> {
+    const media = message.media;
+    if (!media) return {};
+    const tooBig = (b: Buffer) => b.length > this.config.media.maxBytes;
+    if (media.kind === 'audio') {
+      if (!this.config.media.audio) return { note: '[The customer sent a voice message. Voice messages are turned off for this business: you cannot hear it.]' };
+      if (!this.transcriber || !media.load) return { note: '[The customer sent a voice message, but voice transcription is not set up, so you cannot hear it. Ask them to type.]' };
+      try {
+        const audio = await media.load();
+        if (tooBig(audio)) return { note: '[The customer sent a voice message that is too long to transcribe. Ask them to summarise it in text.]' };
+        const transcript = await this.transcriber.transcribe(audio, media.mimetype);
+        this.logger.debug(`Transcribed a voice note from ${message.from}: ${transcript}`);
+        return { note: transcript ? `[Voice message, transcribed]: ${transcript}` : '[The customer sent a voice message with no speech in it.]' };
+      } catch (error) {
+        this.logger.warn(`Could not transcribe a voice note from ${message.from}`, error);
+        return { note: '[The customer sent a voice message that could not be transcribed. Ask them to type.]' };
+      }
+    }
+    if (media.kind === 'image' || media.kind === 'sticker') {
+      const what = media.kind === 'sticker' ? 'a sticker' : 'a photo';
+      if (!this.config.media.images) return { note: `[The customer sent ${what}. Image reading is turned off for this business: do not guess what it shows.]` };
+      if (!media.load) return { note: `[The customer sent ${what} that could not be opened.]` };
+      try {
+        const data = await media.load();
+        if (tooBig(data)) return { note: `[The customer sent ${what} that is too large to open.]` };
+        return { note: media.kind === 'sticker' ? '[sticker]' : undefined, images: [{ mimetype: mimeFromImage(media.mimetype), data: data.toString('base64') }] };
+      } catch (error) {
+        this.logger.warn(`Could not download a photo from ${message.from}`, error);
+        return { note: `[The customer sent ${what} that could not be downloaded.]` };
+      }
+    }
+    if (media.kind === 'video') return { note: '[The customer sent a video. You cannot watch videos.]' };
+    return { note: `[The customer sent a file${media.fileName ? `: ${media.fileName}` : ''}. You cannot open files.]` };
+  }
+
   private async process(message: InboundMessage) {
     if (message.isGroup && !this.config.whatsapp?.allowGroups) return;
     const text = (message.text ?? '').trim();
-    if (!text && !message.selectedId) return;
+    if (!text && !message.selectedId && !message.media) return;
 
-    if (this.isOwner(message.from) && text.startsWith('/')) {
+    if (this.config.ownerCommandsOnWhatsApp && this.isOwner(message.from) && text.startsWith('/')) {
       await this.ownerCommand(message.from, text);
       return;
     }
 
     const contact = await this.store.get(message.from);
     if (message.name && !contact.name) contact.name = message.name;
-    const userText = message.selectedId && !text ? `[picked option: ${message.selectedId}]` : message.selectedId ? `${text} [option id: ${message.selectedId}]` : text;
+    let userText = message.selectedId && !text ? `[picked option: ${message.selectedId}]` : message.selectedId ? `${text} [option id: ${message.selectedId}]` : text;
+    // Paused chats keep a note of the media without downloading it.
+    const media = this.isPaused(contact) ? { note: message.media ? `[sent ${message.media.kind}]` : undefined } : await this.readMedia(message);
+    if (media.note) userText = userText ? `${userText}\n${media.note}` : media.note;
+    if (!userText && media.images?.length) userText = '[The customer sent a photo.]';
     this.emit('message.in', { contact, message });
 
     // A human is handling this chat: keep the message for context, stay quiet.
@@ -180,16 +238,18 @@ export class Agent extends EventEmitter<AgentEvents> {
 
     await this.channel.setTyping?.(contact.id, true).catch(() => undefined);
     try {
-      await this.reply(contact, userText);
+      await this.reply(contact, userText, media.images);
     } finally {
       await this.channel.setTyping?.(contact.id, false).catch(() => undefined);
     }
   }
 
-  private async reply(contact: ContactState, userText: string) {
+  private async reply(contact: ContactState, userText: string, images?: ChatMessage['images']) {
     const system: ChatMessage = { role: 'system', content: buildSystemPrompt(this.config, contact, new Date(this.now())) };
     const history = contact.history.slice(-this.config.memory.maxMessages);
-    const convo: ChatMessage[] = [system, ...history, { role: 'user', content: userText }];
+    const reminder = rulesReminder(this.config);
+    const current: ChatMessage = { role: 'user', content: reminder ? `${userText}\n\n${reminder}` : userText, ...(images?.length ? { images } : {}) };
+    const convo: ChatMessage[] = [system, ...history, current];
     const specs = this.listTools().map(({ name, description, parameters }) => ({ name, description, parameters }));
     const sentNotes: string[] = [];
     let handedOff = false;
@@ -198,9 +258,8 @@ export class Agent extends EventEmitter<AgentEvents> {
       contact,
       send: async msg => {
         await this.send(contact, msg);
-        if (msg.type === 'buttons') sentNotes.push(`[sent options: ${msg.buttons.map(b => b.title).join(', ')}]`);
-        else if (msg.type === 'list') sentNotes.push(`[sent list: ${msg.sections.flatMap(s => s.rows.map(r => r.title)).join(', ')}]`);
-        else sentNotes.push(msg.text);
+        if (msg.type === 'text') sentNotes.push(msg.text);
+        else sentNotes.push(`[sent ${msg.type}]\n${outboundToText(msg)}`);
       },
       remember: fact => {
         const f = fact.trim();
@@ -219,12 +278,18 @@ export class Agent extends EventEmitter<AgentEvents> {
     try {
       for (let round = 0; round <= this.config.maxToolRounds; round++) {
         const lastRound = round === this.config.maxToolRounds;
-        const res = await this.llm.complete({
-          messages: convo,
-          tools: lastRound ? undefined : specs,
-          temperature: this.config.model.temperature,
-          maxTokens: this.config.model.maxTokens
-        });
+        const request = { messages: convo, tools: lastRound ? undefined : specs, temperature: this.config.model.temperature, maxTokens: this.config.model.maxTokens };
+        let res;
+        try {
+          res = await this.llm.complete(request);
+        } catch (error) {
+          // Some models (local ones especially) can't take images: retry once without the photo.
+          if (!current.images?.length) throw error;
+          this.logger.warn(`The model rejected the photo (${error instanceof Error ? error.message : error}); retrying without it.`);
+          delete current.images;
+          current.content += '\n[The customer sent a photo, but this model cannot see images.]';
+          res = await this.llm.complete(request);
+        }
         if (!res.toolCalls.length || lastRound) {
           finalText = res.text;
           break;
