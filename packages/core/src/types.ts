@@ -133,6 +133,10 @@ export interface Channel {
   start(onMessage: InboundHandler): Promise<void>;
   send(to: ContactId, message: OutboundMessage): Promise<void>;
   setTyping?(to: ContactId, typing: boolean): Promise<void>;
+  /** The connected account's own id (e.g. its phone number), once connected. */
+  selfId?(): string | undefined;
+  /** URL of the contact's WhatsApp profile photo, when the channel can see it. */
+  avatar?(id: ContactId): Promise<string | undefined>;
   /** Address for a phone number (digits only), used to reach owners. */
   addressFor?(phoneDigits: string): ContactId;
   stop(): Promise<void>;

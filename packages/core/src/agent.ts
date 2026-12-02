@@ -68,6 +68,12 @@ export class Agent extends EventEmitter<AgentEvents> {
     return this;
   }
 
+  /** Removes a tool (e.g. an integration switched off in a panel). */
+  removeTool(name: string) {
+    this.tools.delete(name);
+    return this;
+  }
+
   listTools(): Tool[] {
     return [...this.tools.values()];
   }
@@ -224,7 +230,7 @@ export class Agent extends EventEmitter<AgentEvents> {
     }
 
     const contact = await this.store.get(message.from);
-    if (message.name && !contact.name) contact.name = message.name;
+    if (message.name && message.name !== contact.name) contact.name = message.name;
     let userText = message.selectedId && !text ? `[picked option: ${message.selectedId}]` : message.selectedId ? `${text} [option id: ${message.selectedId}]` : text;
     // Paused chats keep a note of the media without downloading it.
     const media = this.isPaused(contact) || !this.enabled ? { note: message.media ? `[sent ${message.media.kind}]` : undefined } : await this.readMedia(message);

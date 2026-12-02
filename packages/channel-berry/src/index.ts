@@ -40,21 +40,32 @@ export type BerryLike = Pick<
 >;
 
 /** Raw WhatsApp message, as BerryProtocol's transport sees it (only what we need). */
-type RawMessage = { key?: { id?: string | null }; message?: Record<string, unknown> | null };
+type RawMessage = { key?: { id?: string | null }; pushName?: string | null; message?: Record<string, unknown> | null };
 const MEDIA_KEYS = ['imageMessage', 'audioMessage', 'videoMessage', 'documentMessage', 'stickerMessage', 'documentWithCaptionMessage', 'viewOnceMessage', 'viewOnceMessageV2', 'ephemeralMessage'];
 
+type TransportSock = {
+  user?: { id?: string };
+  ev?: { on(e: string, f: (u: { messages?: RawMessage[] }) => void): void };
+  profilePictureUrl?: (jid: string, type?: 'image' | 'preview', timeoutMs?: number) => Promise<string | undefined>;
+};
+
 /**
- * BerryProtocol hands us normalized messages without the media keys needed to download files.
- * We keep the raw media messages (by id) from its socket and download them with its own downloader.
+ * BerryProtocol hands us normalized messages without the sender's display name or the media keys needed
+ * to download files. We keep the raw messages (by id) from its socket: names come from there, and media is
+ * downloaded with BerryProtocol's own downloader.
  */
-class MediaTap {
+class RawTap {
   private readonly raw = new Map<string, RawMessage>();
   private readonly tapped = new WeakSet<object>();
 
   constructor(private readonly client: unknown) {}
 
-  private get socket(): { sock?: { ev?: { on(e: string, f: (u: { messages?: RawMessage[] }) => void): void } }; downloadMedia?(m: RawMessage): Promise<Buffer> } | undefined {
+  private get socket(): { sock?: TransportSock; downloadMedia?(m: RawMessage): Promise<Buffer> } | undefined {
     return (this.client as { socket?: never })?.socket;
+  }
+
+  get sock(): TransportSock | undefined {
+    return this.socket?.sock;
   }
 
   /** Call on every (re)connection: each one creates a new transport socket. */
@@ -65,24 +76,30 @@ class MediaTap {
     sock.ev.on('messages.upsert', ({ messages }) => {
       for (const m of messages ?? []) {
         const id = m.key?.id;
-        if (!id || !m.message || !MEDIA_KEYS.some(k => k in m.message!)) continue;
-        this.raw.set(id, m);
-        if (this.raw.size > 300) this.raw.delete(this.raw.keys().next().value as string);
+        if (!id || !m.message) continue;
+        const media = MEDIA_KEYS.some(k => k in m.message!);
+        // Keep the whole message only when it has media; otherwise just the name.
+        this.raw.set(id, media ? m : { key: m.key, pushName: m.pushName });
+        if (this.raw.size > 500) this.raw.delete(this.raw.keys().next().value as string);
       }
     });
   }
 
-  /** Downloads a received photo or voice note. Waits briefly: the raw event may land just after the normalized one. */
+  /** The raw message for an id. Waits briefly: the raw event may land just after the normalized one. */
+  async get(id: string, waitMs = 400): Promise<RawMessage | undefined> {
+    if (!this.socket?.sock) return undefined; // nothing to wait for (custom or test clients)
+    for (let i = 0; i < waitMs / 20 && !this.raw.has(id); i++) await new Promise(r => setTimeout(r, 20));
+    return this.raw.get(id);
+  }
+
+  /** Downloads a received photo or voice note. */
   async download(id: string): Promise<Buffer> {
     const direct = (this.client as { downloadMedia?: (id: string) => Promise<Buffer> }).downloadMedia;
     if (typeof direct === 'function') return direct.call(this.client, id); // newer BerryProtocol versions
-    for (let i = 0; i < 20 && !this.raw.has(id); i++) await new Promise(r => setTimeout(r, 50));
-    const raw = this.raw.get(id);
+    const raw = await this.get(id, 1000);
     const socket = this.socket;
-    if (!raw || !socket?.downloadMedia) throw new Error('Media not available to download.');
-    const data = await socket.downloadMedia(raw);
-    this.raw.delete(id);
-    return data;
+    if (!raw?.message || !socket?.downloadMedia) throw new Error('Media not available to download.');
+    return socket.downloadMedia(raw);
   }
 }
 
@@ -151,6 +168,7 @@ export function toInbound(m: IncomingMessage): InboundMessage | null {
 export class BerryChannel implements Channel {
   readonly name = 'whatsapp (BerryProtocol)';
   private client?: BerryLike;
+  private tap?: RawTap;
 
   constructor(private readonly opts: BerryChannelOptions = {}) {
     if (opts.authMethod === 'pairing_code' && !opts.phoneNumber) {
@@ -178,7 +196,8 @@ export class BerryChannel implements Channel {
         qrSmall: true
       });
     this.client = client;
-    const tap = new MediaTap(client);
+    const tap = new RawTap(client);
+    this.tap = tap;
     const status = (s: Omit<ChannelStatus, 'at'>) => this.opts.onStatus?.({ ...s, at: Date.now() });
     status({ state: 'connecting' });
 
@@ -209,9 +228,17 @@ export class BerryChannel implements Channel {
     client.on('message.received', m => {
       log?.debug(`WhatsApp delivered a ${m.type} message in chat ${chatOf(m) || '?'}.`);
       const inbound = toInbound(m);
-      if (inbound?.media) inbound.media.load = () => tap.download(m.id);
-      if (inbound) void onMessage(inbound);
-      else log?.debug(`Ignored a ${m.type} message in chat ${chatOf(m) || '?'}.`);
+      if (!inbound) {
+        log?.debug(`Ignored a ${m.type} message in chat ${chatOf(m) || '?'}.`);
+        return;
+      }
+      if (inbound.media) inbound.media.load = () => tap.download(m.id);
+      void (async () => {
+        // The display name the person set on WhatsApp comes with the raw message.
+        const name = (await tap.get(m.id, 300))?.pushName?.trim();
+        if (name) inbound.name = name;
+        await onMessage(inbound);
+      })().catch(error => log?.error('Failed to handle a WhatsApp message', error));
     });
 
     if (this.opts.authMethod === 'pairing_code') {
@@ -286,6 +313,23 @@ export class BerryChannel implements Channel {
       case 'location':
         await this.c.sendLocation(to, { latitude: message.latitude, longitude: message.longitude, name: message.name, address: message.address });
         return;
+    }
+  }
+
+  /** This WhatsApp account's phone number (digits), once connected. */
+  selfId(): string | undefined {
+    const id = this.tap?.sock?.user?.id;
+    return id ? id.split('@')[0].split(':')[0] : undefined;
+  }
+
+  /** Profile photo URL (WhatsApp CDN, expires after a while). Undefined when hidden by privacy settings. */
+  async avatar(id: ContactId): Promise<string | undefined> {
+    const sock = this.tap?.sock;
+    if (!sock?.profilePictureUrl) return undefined;
+    try {
+      return (await sock.profilePictureUrl(id, 'image', 8000)) || undefined;
+    } catch {
+      return undefined;
     }
   }
 

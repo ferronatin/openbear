@@ -70,6 +70,7 @@ describe('BerryChannel', () => {
     expect(calls[0]).toEqual(['qr']);
 
     handlers['message.received']({ ...base, type: 'text', text: 'oi', from: 'a@s.whatsapp.net' });
+    await new Promise(r => setTimeout(r, 0));
     expect(got).toHaveLength(1);
 
     await ch.send('a@s.whatsapp.net', { type: 'text', text: 'olá' });
@@ -142,9 +143,33 @@ describe('BerryChannel', () => {
     handlers['connection.open']({});
     const raw = { key: { id: 'm1' }, message: { imageMessage: { mediaKey: 'k' } } };
     handlers['message.received']({ ...base, type: 'image', media: { mimetype: 'image/jpeg' }, from: 'a@lid' });
-    upserts[0]({ messages: [raw] }); // raw event lands just after the normalized one
+    upserts[0]({ messages: [{ ...raw, pushName: 'Joana Prado' }] }); // raw event lands just after the normalized one
+    await new Promise(r => setTimeout(r, 60));
+    expect(got[0]).toMatchObject({ name: 'Joana Prado' });
     expect((await got[0].media!.load!()).toString()).toBe('jpeg');
-    expect(downloaded).toEqual([raw]);
+    expect(downloaded).toHaveLength(1);
+  });
+
+  it('reads the profile photo URL, and hides errors when it is private', async () => {
+    const { client, handlers } = fakeClient();
+    const calls: string[] = [];
+    Object.assign(client, {
+      socket: {
+        sock: {
+          ev: { on: () => undefined },
+          profilePictureUrl: async (jid: string) => {
+            calls.push(jid);
+            if (jid.startsWith('private')) throw new Error('not-authorized');
+            return 'https://pps.whatsapp.net/v/photo.jpg';
+          }
+        }
+      }
+    });
+    const ch = new BerryChannel({ client });
+    await ch.start(async () => {});
+    handlers['connection.open']({});
+    expect(await ch.avatar('270724774260751@lid')).toBe('https://pps.whatsapp.net/v/photo.jpg');
+    expect(await ch.avatar('private@lid')).toBeUndefined();
   });
 });
 

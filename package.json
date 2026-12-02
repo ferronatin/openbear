@@ -2,7 +2,7 @@
   "name": "openbear-monorepo",
   "private": true,
   "version": "0.1.0",
-  "description": "OpenBear \u2014 open source AI agent for WhatsApp",
+  "description": "OpenBear — open source AI agent for WhatsApp",
   "license": "MIT",
   "type": "module",
   "workspaces": [
@@ -25,6 +25,6 @@
   "devDependencies": {
     "@types/node": "^22.10.0",
     "typescript": "^5.7.0",
-    "vitest": "^3.0.0"
+    "vitest": "^5.1.2"
   }
 }
