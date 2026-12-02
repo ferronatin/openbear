@@ -1,6 +1,6 @@
 {
   "name": "@openbear/core",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "OpenBear agent core: LLM providers, per-contact memory, tools and the agent loop.",
   "license": "MIT",
   "author": "Felipe Ferronato Krokoiz <felipeferronato394@gmail.com>",

@@ -1,5 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { BerryProtocol, type IncomingMessage } from 'berryprotocol';
+import { pino } from 'pino';
 import type { Channel, ContactId, InboundHandler, InboundMessage, Logger, OutboundMessage } from '@openbear/core';
 
 export interface BerryChannelOptions {
@@ -14,6 +15,8 @@ export interface BerryChannelOptions {
   onQr?: (qr: string) => void;
   onPairingCode?: (code: string) => void;
   logger?: Logger;
+  /** Show BerryProtocol's own internal logs (JSON lines). Default false: only OpenBear's messages. */
+  verbose?: boolean;
   /** Pass a pre-built client (tests, custom setups). */
   client?: BerryLike;
 }
@@ -94,6 +97,7 @@ export class BerryChannel implements Channel {
         authFolder: `${dir}/auth`,
         databasePath: `${dir}/berry.db`,
         printQrInTerminal: this.opts.authMethod !== 'pairing_code',
+        logger: pino({ level: this.opts.verbose ? 'debug' : 'silent' }),
         qrSmall: true
       });
     this.client = client;

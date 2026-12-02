@@ -77,7 +77,7 @@ async function main() {
   } else {
     const wa = resolved.whatsapp ?? {};
     const dataDir = resolve(wa.dataDir ?? '.openbear/whatsapp');
-    const channel = new BerryChannel({ sessionId: wa.sessionId, dataDir, authMethod: wa.authMethod, phoneNumber: wa.phoneNumber, logger });
+    const channel = new BerryChannel({ sessionId: wa.sessionId, dataDir, authMethod: wa.authMethod, phoneNumber: wa.phoneNumber, logger, verbose: args.debug });
     agent = new Agent({ config, llm, store: new FileStore(resolve(resolved.memory.dir)), channel, logger });
     logger.info('Connecting to WhatsApp…');
   }
