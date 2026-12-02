@@ -117,6 +117,7 @@ export class BerryChannel implements Channel {
     client.on('message.received', m => {
       const inbound = toInbound(m);
       if (inbound) void onMessage(inbound);
+      else log?.debug(`Ignored a ${m.type} message from ${m.from ?? m.remoteJid ?? '?'}.`);
     });
 
     if (this.opts.authMethod === 'pairing_code') {
