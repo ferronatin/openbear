@@ -1,26 +1,106 @@
-# 🐻 OpenBear
+<div align="center">
 
-**Open source AI agent for WhatsApp.** Connect a number, give it a personality and your business info, and OpenBear answers your customers: questions, bookings, orders. When it can't help, it hands the chat to a human.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/banner-dark.png">
+  <img src=".github/assets/banner-light.png" alt="OpenBear — your WhatsApp on autopilot">
+</picture>
 
-> 🇧🇷 [Leia em português](#português)
+<b>Open source AI agent for WhatsApp.</b><br>Connect a number, give it a personality and your business info, and OpenBear answers your customers:<br>questions, bookings, orders. When it can't help, it hands the chat to a human.
+
+<a href="#quickstart">Quickstart</a> · <a href="#features">Features</a> · <a href="#configure">Configure</a> · <a href="#sign-in-with-chatgpt-no-api-key">ChatGPT login</a> · <a href="#extend">Extend</a> · <a href="README.pt-BR.md">🇧🇷 Português</a>
+
+</div>
+
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-6D4AFF?style=flat-square&labelColor=16121F" alt="MIT"></a>
+  <a href="https://www.npmjs.com/package/@openbear/cli"><img src="https://img.shields.io/npm/v/@openbear/cli?style=flat-square&color=6D4AFF&labelColor=16121F&label=npm" alt="npm"></a>
+  <img src="https://img.shields.io/badge/node-%E2%89%A520-6D4AFF?style=flat-square&labelColor=16121F" alt="Node 20+">
+  <img src="https://img.shields.io/badge/TypeScript-strict-6D4AFF?style=flat-square&labelColor=16121F" alt="TypeScript">
+  <a href="https://github.com/BerrySDK/BerryProtocol"><img src="https://img.shields.io/badge/built%20on-BerryProtocol-6D4AFF?style=flat-square&labelColor=16121F" alt="BerryProtocol"></a>
+  <img src="https://img.shields.io/badge/PRs-welcome-6D4AFF?style=flat-square&labelColor=16121F" alt="PRs welcome">
+</p>
+
+## Quickstart
 
 ```bash
 npx @openbear/cli init   # answers a few questions, creates the config
 npm install
-npm run chat             # try it in the terminal
-npm start                # scan the QR code with WhatsApp
+npm run chat             # try it in the terminal first
+npm start                # scan the QR code with WhatsApp (add --debug for verbose logs)
 ```
+
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/chat-dark.png">
+  <img src=".github/assets/chat-light.png" alt="A customer books a haircut through OpenBear on WhatsApp">
+</picture>
+</p>
 
 ## Features
 
-- **Any model**: Anthropic, OpenAI, OpenRouter, Groq, Ollama, LM Studio (anything OpenAI-compatible), or **your ChatGPT account with no API key** (`openbear login`).
-- **WhatsApp buttons and lists**: the agent offers time slots, products and menus as tappable options (via [BerryProtocol](https://github.com/BerrySDK/BerryProtocol)).
-- **Memory per contact**: recent history plus long-term facts ("prefers evenings") for each customer.
-- **Human handoff**: on a keyword or when the model decides, the bot goes quiet in that chat and alerts the owners.
-- **Owner commands** from your own WhatsApp: `/pause <number> [minutes]`, `/resume <number>`, `/status`, `/help`.
-- **Custom tools** in a few lines: connect your calendar, catalog or API.
-- **Plugins**: listen to every event (`message.in`, `message.out`, `handoff`, `tool.call`, `agent.error`) and extend the agent.
-- **Self-hosted**: your server, your data. Conversations are plain JSON files in `.openbear/`.
+<table>
+<tr>
+<td width="50%" valign="top">
+<img src=".github/assets/icon-plug.svg" width="40" height="40" alt=""><br>
+<b>Any model</b><br>
+<sub>Anthropic, OpenAI, OpenRouter, Groq, Ollama, LM Studio, or <b>your ChatGPT account with no API key</b>.</sub>
+</td>
+<td width="50%" valign="top">
+<img src=".github/assets/icon-chat.svg" width="40" height="40" alt=""><br>
+<b>Buttons & lists</b><br>
+<sub>Time slots, products and menus as tappable WhatsApp options, via BerryProtocol.</sub>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<img src=".github/assets/icon-memory.svg" width="40" height="40" alt=""><br>
+<b>Memory per contact</b><br>
+<sub>Recent history plus long-term facts ("prefers evenings") for every customer.</sub>
+</td>
+<td width="50%" valign="top">
+<img src=".github/assets/icon-persona.svg" width="40" height="40" alt=""><br>
+<b>Human handoff</b><br>
+<sub>On a keyword or when the model decides, the bot goes quiet and alerts the owners.</sub>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<img src=".github/assets/icon-control.svg" width="40" height="40" alt=""><br>
+<b>Owner commands</b><br>
+<sub><code>/pause</code>, <code>/resume</code>, <code>/status</code> straight from your own WhatsApp.</sub>
+</td>
+<td width="50%" valign="top">
+<img src=".github/assets/icon-tools.svg" width="40" height="40" alt=""><br>
+<b>Custom tools</b><br>
+<sub>Connect your calendar, catalog or API in a few lines of TypeScript.</sub>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<img src=".github/assets/icon-code.svg" width="40" height="40" alt=""><br>
+<b>Plugins</b><br>
+<sub>Hook into <code>message.in</code>, <code>message.out</code>, <code>handoff</code>, <code>tool.call</code> and more.</sub>
+</td>
+<td width="50%" valign="top">
+<img src=".github/assets/icon-server.svg" width="40" height="40" alt=""><br>
+<b>Self-hosted</b><br>
+<sub>Your server, your data. Conversations are plain JSON files in <code>.openbear/</code>.</sub>
+</td>
+</tr>
+</table>
+
+## How it works
+
+```
+ WhatsApp ──► BerryProtocol ──► OpenBear agent ──► your model (Claude, GPT, Ollama, ChatGPT…)
+                                   │   ▲
+                 knowledge.md ─────┘   └──── tools · memory · plugins
+                                   │
+                                   └──► buttons / lists / text back to the customer
+                                   └──► handoff alert to the owners
+```
+
+Each contact gets its own queue, history and facts. The agent only states what's in `knowledge.md` (hours, prices, address), so it doesn't make up prices.
 
 ## Configure
 
@@ -46,7 +126,7 @@ The agent only states facts that are in `knowledge.md`: hours, prices, address, 
 
 | Option | What it does |
 |---|---|
-| `model.provider` | `anthropic` or `openai` (any OpenAI-compatible API; set `baseURL`) |
+| `model.provider` | `anthropic`, `openai` (any OpenAI-compatible API; set `baseURL`) or `chatgpt` |
 | `model.baseURL` | e.g. `https://openrouter.ai/api/v1`, `http://localhost:11434/v1` (Ollama) |
 | `owners` | Numbers that get handoff alerts and can run `/commands` |
 | `handoff.keywords` / `pauseMinutes` / `message` | Instant handoff without calling the model |
@@ -57,6 +137,7 @@ The agent only states facts that are in `knowledge.md`: hours, prices, address, 
 | `plugins` | Extend the agent |
 
 API keys go in `.env`: `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` or `OPENBEAR_API_KEY`.
+
 
 ## Sign in with ChatGPT (no API key)
 
@@ -75,9 +156,13 @@ model: { provider: 'chatgpt', model: 'model-id' } // pick one from `openbear mod
 
 Tokens are stored encrypted (AES-256-GCM) in `.openbear/secrets/`, with the key in `.openbear/secrets/master.key` (mode 600) or in `OPENBEAR_MASTER_KEY`. Sessions refresh themselves.
 
-> ⚠️ **Unofficial.** This uses the same device-code login and private backend as OpenAI's Codex CLI, not a public API. It can stop working at any time, it counts against your ChatGPT plan's limits, and running a business's customer-facing bot on a personal ChatGPT plan may go against OpenAI's terms. For production, use an API key.
+> [!CAUTION]
+> **Unofficial.** This uses the same device-code login and private backend as OpenAI's Codex CLI, not a public API. It can stop working at any time, it counts against your ChatGPT plan's limits, and running a business's customer-facing bot on a personal ChatGPT plan may go against OpenAI's terms. For production, use an API key.
 
-## Custom tools
+
+## Extend
+
+### Custom tools
 
 ```ts
 import { defineTool } from '@openbear/cli';
@@ -94,7 +179,8 @@ export default defineConfig({ /* ... */ tools: [checkSlots] });
 
 Built-in tools: `send_options` (buttons or list), `remember` (save a fact), `handoff_to_human`.
 
-## Plugins
+
+### Plugins
 
 ```ts
 import { definePlugin } from '@openbear/cli';
@@ -107,7 +193,8 @@ const logToSheet = definePlugin({
 });
 ```
 
-## Use it as a library
+
+### Use it as a library
 
 ```ts
 import { Agent, FileStore, createLLM, BerryChannel } from '@openbear/cli';
@@ -123,11 +210,13 @@ await agent.start();
 
 `Channel` is a small interface (`start`, `send`, `setTyping`, `stop`), so other transports can be added without touching the agent.
 
+
 ## ⚠️ About WhatsApp
 
-- OpenBear is **not affiliated with WhatsApp or Meta**.
-- The QR / pairing code connection (BerryProtocol) is **unofficial**. WhatsApp can restrict numbers that use it. Fine for testing; for a real business number, use the official WhatsApp Cloud API.
-- WhatsApp's business terms don't allow general-purpose AI assistants. OpenBear is built for businesses answering their own customers.
+> [!WARNING]
+> - OpenBear is **not affiliated with WhatsApp or Meta**.
+> - The QR / pairing code connection (BerryProtocol) is **unofficial**. WhatsApp can restrict numbers that use it. Fine for testing; for a real business number, use the official WhatsApp Cloud API.
+> - WhatsApp's business terms don't allow general-purpose AI assistants. OpenBear is built for businesses answering their own customers.
 
 ## Project layout
 
@@ -141,6 +230,7 @@ examples/
   barbearia/       Example config with a custom tool
 ```
 
+
 ## Develop
 
 ```bash
@@ -152,27 +242,9 @@ cd examples/barbearia && node ../../packages/cli/dist/bin.js chat
 
 Requires Node.js 20+.
 
+
 ## License
 
 MIT © Felipe Ferronato Krokoiz
 
----
-
-## Português
-
-**Agente de IA open source para WhatsApp.** Conecte um número, dê uma personalidade e as informações do seu negócio, e o OpenBear atende seus clientes: dúvidas, agendamentos, pedidos. Quando não consegue ajudar, passa a conversa pra uma pessoa.
-
-```bash
-npx @openbear/cli init   # responde algumas perguntas e cria a configuração
-npm install
-npm run chat             # testa no terminal
-npm start                # escaneie o QR code com o WhatsApp
-```
-
-- Funciona com **qualquer modelo**: Anthropic, OpenAI, OpenRouter, Groq, Ollama, ou **sua conta do ChatGPT sem API key** (`npx openbear login`, não oficial).
-- Manda **botões e listas** do WhatsApp (horários, produtos, cardápio).
-- **Memória por contato** e **passagem pra humano** por palavra-chave ou decisão do agente.
-- **Comandos do dono** pelo seu WhatsApp: `/pause <número> [minutos]`, `/resume <número>`, `/status`.
-- Tudo que o agente sabe do negócio fica no `knowledge.md`. Ele não inventa preço nem horário.
-
-A conexão por QR code não é oficial e o WhatsApp pode restringir o número. Pra número de empresa, use a API oficial (Cloud API).
+<p align="center"><br><img src=".github/assets/bear.svg" width="48" alt="OpenBear"><br><sub>Made with 💜 in Brazil</sub></p>
