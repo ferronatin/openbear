@@ -116,6 +116,17 @@ export function numberedOptions(m: OutboundMessage): OptionItem[] {
 
 export type InboundHandler = (message: InboundMessage) => Promise<void>;
 
+/** Connection state a channel reports, e.g. to show a QR code in a web panel. */
+export interface ChannelStatus {
+  state: 'connecting' | 'qr' | 'pairing_code' | 'open' | 'reconnecting' | 'closed' | 'logged_out';
+  /** Raw QR string while `state` is `qr`. */
+  qr?: string;
+  /** Pairing code while `state` is `pairing_code`. */
+  code?: string;
+  reason?: string;
+  at: number;
+}
+
 /** A transport between OpenBear and a messaging network (WhatsApp via BerryProtocol, the terminal, ...). */
 export interface Channel {
   readonly name: string;

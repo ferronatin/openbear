@@ -15,6 +15,10 @@ export interface ChatMessage {
   toolCallId?: string;
   /** Present on tool messages: the tool's name. */
   name?: string;
+  /** When the message was stored in the history (ms). Not sent to the model. */
+  at?: number;
+  /** Assistant messages in the history: written by the bot or by a person on the team. */
+  by?: 'bot' | 'human';
   /** User messages only: pictures sent with this turn (base64, no data: prefix). */
   images?: { mimetype: string; data: string }[];
 }

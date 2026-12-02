@@ -46,6 +46,8 @@ export class Agent extends EventEmitter<AgentEvents> {
   private readonly queues = new Map<ContactId, Promise<void>>();
   private readonly now: () => number;
   private started = false;
+  /** When false the bot answers nobody (messages are still stored), e.g. "bot off" in a panel. */
+  enabled = true;
 
   constructor(opts: AgentOptions) {
     super();
@@ -120,8 +122,24 @@ export class Agent extends EventEmitter<AgentEvents> {
   async sendManual(id: ContactId, text: string) {
     const contact = await this.store.get(id);
     await this.send(contact, { type: 'text', text });
-    this.pushHistory(contact, { role: 'assistant', content: text });
+    this.pushHistory(contact, { role: 'assistant', content: text, by: 'human' });
     await this.persist(contact);
+  }
+
+  /** Changes the config while running (e.g. knowledge or rules edited in a panel). Applies from the next message. */
+  updateConfig(patch: Partial<OpenBearConfig>) {
+    const { owners, rules, media, handoff, memory, ...rest } = patch;
+    const next = resolveConfig({
+      ...this.config,
+      ...rest,
+      owners: owners ?? this.config.owners,
+      rules: rules ?? this.config.rules,
+      media: { ...this.config.media, maxMB: this.config.media.maxBytes / 1024 / 1024, ...media },
+      handoff: { ...this.config.handoff, ...handoff },
+      memory: { ...this.config.memory, ...memory }
+    });
+    (this as { config: ResolvedConfig }).config = next;
+    return next;
   }
 
   /** Every known contact, most recent conversation first. */
@@ -209,13 +227,13 @@ export class Agent extends EventEmitter<AgentEvents> {
     if (message.name && !contact.name) contact.name = message.name;
     let userText = message.selectedId && !text ? `[picked option: ${message.selectedId}]` : message.selectedId ? `${text} [option id: ${message.selectedId}]` : text;
     // Paused chats keep a note of the media without downloading it.
-    const media = this.isPaused(contact) ? { note: message.media ? `[sent ${message.media.kind}]` : undefined } : await this.readMedia(message);
+    const media = this.isPaused(contact) || !this.enabled ? { note: message.media ? `[sent ${message.media.kind}]` : undefined } : await this.readMedia(message);
     if (media.note) userText = userText ? `${userText}\n${media.note}` : media.note;
     if (!userText && media.images?.length) userText = '[The customer sent a photo.]';
     this.emit('message.in', { contact, message });
 
-    // A human is handling this chat: keep the message for context, stay quiet.
-    if (this.isPaused(contact)) {
+    // A human is handling this chat (or the bot is off): keep the message for context, stay quiet.
+    if (this.isPaused(contact) || !this.enabled) {
       this.pushHistory(contact, { role: 'user', content: userText });
       await this.persist(contact);
       return;
@@ -333,7 +351,7 @@ export class Agent extends EventEmitter<AgentEvents> {
   }
 
   private pushHistory(contact: ContactState, msg: ChatMessage) {
-    contact.history.push(msg);
+    contact.history.push({ ...msg, at: msg.at ?? this.now(), ...(msg.role === 'assistant' && !msg.by ? { by: 'bot' as const } : {}) });
     const cap = this.config.memory.maxMessages * 2;
     if (contact.history.length > cap) contact.history.splice(0, contact.history.length - cap);
   }

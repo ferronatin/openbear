@@ -216,4 +216,31 @@ describe('Agent', () => {
     expect(channel.textsTo(ALICE)).toEqual(['Temos 3!']);
     expect(seen).toEqual(['text']);
   });
+
+  it('stamps history with time and author, and applies config changes live', async () => {
+    const { agent, channel, store, llm } = await setup([{ text: 'Abrimos às 9h', toolCalls: [] }, { text: 'Agora às 8h', toolCalls: [] }]);
+    await channel.push({ from: ALICE, text: 'que horas?' });
+    await agent.sendManual(ALICE, 'Aqui é o Leo');
+    const h = (await store.get(ALICE)).history;
+    expect(h.map(m => [m.role, m.by])).toEqual([
+      ['user', undefined],
+      ['assistant', 'bot'],
+      ['assistant', 'human']
+    ]);
+    expect(h.every(m => typeof m.at === 'number')).toBe(true);
+
+    agent.updateConfig({ knowledge: 'Abrimos às 8h.', rules: ['Seja breve'] });
+    await channel.push({ from: ALICE, text: 'e amanhã?' });
+    expect(llm.requests[1].messages[0].content).toContain('Abrimos às 8h.');
+    expect(llm.requests[1].messages[0].content).toContain('1. Seja breve');
+  });
+
+  it('stays quiet but keeps messages when the bot is off', async () => {
+    const { agent, channel, store, llm } = await setup([]);
+    agent.enabled = false;
+    await channel.push({ from: ALICE, text: 'oi' });
+    expect(llm.requests).toHaveLength(0);
+    expect((await store.get(ALICE)).history[0].content).toBe('oi');
+  });
 });
+

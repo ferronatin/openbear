@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { BerryProtocol, type IncomingMessage } from 'berryprotocol';
 import { pino } from 'pino';
-import { outboundToText, type ActionButton, type Channel, type ContactId, type InboundHandler, type InboundMessage, type Logger, type OutboundMessage } from '@openbear/core';
+import { outboundToText, type ActionButton, type Channel, type ChannelStatus, type ContactId, type InboundHandler, type InboundMessage, type Logger, type OutboundMessage } from '@openbear/core';
 
 export interface BerryChannelOptions {
   sessionId?: string;
@@ -15,6 +15,8 @@ export interface BerryChannelOptions {
   onQr?: (qr: string) => void;
   onPairingCode?: (code: string) => void;
   logger?: Logger;
+  /** Called on every connection change (QR shown, connected, reconnecting...). */
+  onStatus?: (status: ChannelStatus) => void;
   /** Show BerryProtocol's own internal logs (JSON lines). Default false: only OpenBear's messages. */
   verbose?: boolean;
   /** Pass a pre-built client (tests, custom setups). */
@@ -177,21 +179,32 @@ export class BerryChannel implements Channel {
       });
     this.client = client;
     const tap = new MediaTap(client);
+    const status = (s: Omit<ChannelStatus, 'at'>) => this.opts.onStatus?.({ ...s, at: Date.now() });
+    status({ state: 'connecting' });
 
     client.on('auth.qr', ({ value }) => {
       log?.info('Scan the QR code above with WhatsApp: Settings → Linked devices → Link a device.');
       this.opts.onQr?.(value);
+      status({ state: 'qr', qr: value });
     });
     client.on('auth.pairing_code', ({ code }) => {
       log?.info(`Pairing code: ${code}. In WhatsApp: Linked devices → Link with phone number.`);
       this.opts.onPairingCode?.(code);
+      status({ state: 'pairing_code', code });
     });
     client.on('connection.open', () => {
       tap.attach();
       log?.info('WhatsApp connected. 🐻');
+      status({ state: 'open' });
     });
-    client.on('connection.reconnecting', ({ attempt }) => log?.warn(`WhatsApp reconnecting (attempt ${attempt})…`));
-    client.on('connection.close', ({ reason }) => log?.warn(`WhatsApp disconnected${reason ? `: ${reason}` : ''}.`));
+    client.on('connection.reconnecting', ({ attempt }) => {
+      log?.warn(`WhatsApp reconnecting (attempt ${attempt})…`);
+      status({ state: 'reconnecting', reason: `attempt ${attempt}` });
+    });
+    client.on('connection.close', ({ reason }) => {
+      log?.warn(`WhatsApp disconnected${reason ? `: ${reason}` : ''}.`);
+      status({ state: reason === 'logged_out' ? 'logged_out' : 'closed', reason });
+    });
     client.on('auth.error', ({ error }) => log?.error(`WhatsApp auth error: ${error}`));
     client.on('message.received', m => {
       log?.debug(`WhatsApp delivered a ${m.type} message in chat ${chatOf(m) || '?'}.`);
