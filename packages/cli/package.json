@@ -1,6 +1,6 @@
 {
   "name": "@openbear/cli",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "OpenBear — open source AI agent for WhatsApp. CLI: openbear init | chat | start.",
   "license": "MIT",
   "author": "Felipe Ferronato Krokoiz <felipeferronato394@gmail.com>",
@@ -42,9 +42,9 @@
     "node": ">=20"
   },
   "dependencies": {
-    "@openbear/core": "0.1.1",
-    "@openbear/channel-berry": "0.1.1",
-    "@openbear/provider-chatgpt": "0.1.1",
+    "@openbear/core": "0.1.2",
+    "@openbear/channel-berry": "0.1.2",
+    "@openbear/provider-chatgpt": "0.1.2",
     "jiti": "^2.4.0"
   },
   "publishConfig": {

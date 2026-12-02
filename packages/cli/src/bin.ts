@@ -77,9 +77,13 @@ async function main() {
   } else {
     const wa = resolved.whatsapp ?? {};
     const dataDir = resolve(wa.dataDir ?? '.openbear/whatsapp');
-    const channel = new BerryChannel({ sessionId: wa.sessionId, dataDir, authMethod: wa.authMethod, phoneNumber: wa.phoneNumber, logger });
+    const channel = new BerryChannel({ sessionId: wa.sessionId, dataDir, authMethod: wa.authMethod, phoneNumber: wa.phoneNumber, logger, verbose: args.debug });
     agent = new Agent({ config, llm, store: new FileStore(resolve(resolved.memory.dir)), channel, logger });
     logger.info('Connecting to WhatsApp…');
+    const who = (id: string, name?: string) => `${name ? `${name} ` : ''}(${id.split('@')[0]})`;
+    const short = (t: string) => (t.length > 120 ? `${t.slice(0, 117)}…` : t).replace(/\s+/g, ' ');
+    agent.on('message.in', ({ contact, message }) => logger.info(`← ${who(contact.id, contact.name)}: ${short(message.text || `[option ${message.selectedId}]`)}`));
+    agent.on('message.out', ({ contact, message }) => logger.info(`→ ${who(contact.id, contact.name)}: ${short(message.text)}`));
   }
 
   const shutdown = async () => {
