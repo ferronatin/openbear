@@ -30,9 +30,17 @@ export type BerryLike = Pick<
 const GROUP_SUFFIX = '@g.us';
 const IGNORED = new Set(['status@broadcast']);
 
+/**
+ * The chat to answer in. WhatsApp now addresses many 1:1 chats by LID (`…@lid`) and leaves the
+ * sender field empty (`""`), so empty strings must fall through, not only null/undefined.
+ */
+export function chatOf(m: Pick<IncomingMessage, 'remoteJid' | 'chatId' | 'from'>): string {
+  return m.remoteJid || m.chatId || m.from || '';
+}
+
 /** Turns a BerryProtocol message into an OpenBear message, or null when it should be ignored. */
 export function toInbound(m: IncomingMessage): InboundMessage | null {
-  const from = m.from ?? m.remoteJid ?? m.chatId;
+  const from = chatOf(m);
   if (!from || IGNORED.has(from)) return null;
   const selectedId = m.selectedButtonId ?? m.buttonId ?? undefined;
   let text = '';
@@ -115,9 +123,10 @@ export class BerryChannel implements Channel {
     client.on('connection.close', ({ reason }) => log?.warn(`WhatsApp disconnected${reason ? `: ${reason}` : ''}.`));
     client.on('auth.error', ({ error }) => log?.error(`WhatsApp auth error: ${error}`));
     client.on('message.received', m => {
+      log?.debug(`WhatsApp delivered a ${m.type} message in chat ${chatOf(m) || '?'}.`);
       const inbound = toInbound(m);
       if (inbound) void onMessage(inbound);
-      else log?.debug(`Ignored a ${m.type} message from ${m.from ?? m.remoteJid ?? '?'}.`);
+      else log?.debug(`Ignored a ${m.type} message in chat ${chatOf(m) || '?'}.`);
     });
 
     if (this.opts.authMethod === 'pairing_code') {

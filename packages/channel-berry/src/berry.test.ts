@@ -10,6 +10,17 @@ describe('toInbound', () => {
     expect(toInbound(m)).toMatchObject({ id: 'm1', from: '5511@s.whatsapp.net', text: 'oi', isGroup: false });
   });
 
+  it('answers LID chats whose sender field is empty', () => {
+    // Real payload shape from WhatsApp in Dec 2026: from is "", the chat is a LID.
+    const m = { ...base, type: 'text', text: 'olá', from: '', remoteJid: '270724774260751@lid', chatId: '270724774260751@lid' } as IncomingMessage;
+    expect(toInbound(m)).toMatchObject({ from: '270724774260751@lid', text: 'olá', isGroup: false });
+  });
+
+  it('replies to the group, not the participant', () => {
+    const m = { ...base, type: 'text', text: 'oi', from: '5511@s.whatsapp.net', remoteJid: '123@g.us' } as IncomingMessage;
+    expect(toInbound(m)).toMatchObject({ from: '123@g.us', isGroup: true });
+  });
+
   it('keeps the selected option id', () => {
     const m = { ...base, type: 'text', text: '14:00', selectedButtonId: '14h', from: 'a@s.whatsapp.net' } as IncomingMessage;
     expect(toInbound(m)).toMatchObject({ text: '14:00', selectedId: '14h' });
