@@ -32,6 +32,7 @@ export type BerryLike = Pick<
   | 'sendText'
   | 'sendButtons'
   | 'sendList'
+  | 'sendMessage'
   | 'sendCarousel'
   | 'sendImage'
   | 'sendLocation'
@@ -272,15 +273,31 @@ export class BerryChannel implements Channel {
       case 'buttons':
         await this.c.sendButtons(to, { text: message.text, footer: message.footer, buttons: message.buttons.map(toButtonRow) });
         return;
-      case 'list':
-        await this.c.sendList(to, {
-          title: message.title,
-          text: message.text,
-          footer: message.footer,
-          buttonText: message.buttonText,
-          sections: message.sections.map(s => ({ title: s.title, rows: s.rows.map(r => ({ id: r.id, title: r.title, description: r.description })) }))
+      case 'list': {
+        // A native-flow "single_select" sent as an interactive message: it goes out with the
+        // biz/interactive nodes WhatsApp needs. (The SDK's sendList leaves them out and the list never shows.)
+        await this.c.sendMessage(to, {
+          interactiveMessage: {
+            ...(message.title ? { header: { title: message.title, hasMediaAttachment: false } } : {}),
+            body: { text: message.text },
+            ...(message.footer ? { footer: { text: message.footer } } : {}),
+            nativeFlowMessage: {
+              buttons: [
+                {
+                  name: 'single_select',
+                  buttonParamsJson: JSON.stringify({
+                    title: message.buttonText,
+                    sections: message.sections.map(s => ({ title: s.title, rows: s.rows.map(r => ({ id: r.id, title: r.title, description: r.description ?? '' })) }))
+                  })
+                }
+              ],
+              messageParamsJson: '',
+              messageVersion: 1
+            }
+          }
         });
         return;
+      }
       case 'carousel': {
         if (!message.cards.every(c => c.imageUrl)) {
           // WhatsApp carousels need a photo on every card: show the cards as a list instead.

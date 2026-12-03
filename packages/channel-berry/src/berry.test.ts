@@ -53,6 +53,7 @@ describe('BerryChannel', () => {
       sendText: async (to: string, text: string) => void calls.push(['text', to, text]),
       sendButtons: async (to: string, p: unknown) => void calls.push(['buttons', to, p]),
       sendList: async (to: string, p: unknown) => void calls.push(['list', to, p]),
+      sendMessage: async (to: string, p: unknown) => void calls.push(['message', to, p]),
       sendCarousel: async (to: string, p: unknown) => void calls.push(['carousel', to, p]),
       sendImage: async (to: string, p: unknown) => void calls.push(['image', to, p]),
       sendLocation: async (to: string, p: unknown) => void calls.push(['location', to, p]),
@@ -77,7 +78,12 @@ describe('BerryChannel', () => {
     await ch.send('a@s.whatsapp.net', { type: 'buttons', text: 'Qual?', buttons: [{ id: '1', title: 'Um' }] });
     await ch.send('a@s.whatsapp.net', { type: 'list', text: 'Lista', buttonText: 'Ver', sections: [{ title: 'S', rows: [{ id: 'r', title: 'R' }] }] });
     await ch.setTyping('a@s.whatsapp.net', true);
-    expect(calls.slice(1).map(c => c[0])).toEqual(['text', 'buttons', 'list', 'presence']);
+    expect(calls.slice(1).map(c => c[0])).toEqual(['text', 'buttons', 'message', 'presence']);
+    // Lists go out as a native-flow single_select (the SDK's sendList drops the nodes WhatsApp needs).
+    const list = (calls[3][2] as { interactiveMessage: { body: { text: string }; nativeFlowMessage: { buttons: { name: string; buttonParamsJson: string }[] } } }).interactiveMessage;
+    expect(list.body.text).toBe('Lista');
+    expect(list.nativeFlowMessage.buttons[0].name).toBe('single_select');
+    expect(JSON.parse(list.nativeFlowMessage.buttons[0].buttonParamsJson)).toEqual({ title: 'Ver', sections: [{ title: 'S', rows: [{ id: 'r', title: 'R', description: '' }] }] });
     expect(calls[2][2]).toEqual({ text: 'Qual?', footer: undefined, buttons: [{ id: '1', title: 'Um', kind: 'quick_reply' }] });
     expect(ch.addressFor('5511')).toBe('5511@s.whatsapp.net');
   });
@@ -108,7 +114,7 @@ describe('BerryChannel', () => {
     await ch.send('a@lid', { type: 'carousel', text: 'Sem foto', cards: [{ title: 'B', body: 'R$ 2', buttons: [{ id: 'b', title: 'Quero' }] }] });
     await ch.send('a@lid', { type: 'image', url: 'https://x.com/m.png', caption: 'Menu' });
     await ch.send('a@lid', { type: 'location', latitude: 1, longitude: 2, name: 'Loja' });
-    expect(calls.slice(1).map(c => c[0])).toEqual(['buttons', 'carousel', 'list', 'image', 'location']);
+    expect(calls.slice(1).map(c => c[0])).toEqual(['buttons', 'carousel', 'message', 'image', 'location']);
     expect((calls[1][2] as { buttons: unknown[] }).buttons).toEqual([
       { id: 'p', title: 'Copiar Pix', kind: 'copy_code', code: '000201' },
       { id: 'l', title: 'Site', kind: 'cta_url', url: 'https://x.com' }
