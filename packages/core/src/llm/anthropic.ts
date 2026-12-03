@@ -10,6 +10,7 @@ export interface AnthropicOptions {
 
 type Block =
   | { type: 'text'; text: string }
+  | { type: 'image'; source: { type: 'base64'; media_type: string; data: string } }
   | { type: 'tool_use'; id: string; name: string; input: Record<string, unknown> }
   | { type: 'tool_result'; tool_use_id: string; content: string };
 
@@ -35,7 +36,8 @@ function toAnthropic(messages: ChatMessage[]): { system: string; messages: AMess
       if (m.content) push('assistant', { type: 'text', text: m.content });
       for (const c of m.toolCalls ?? []) push('assistant', { type: 'tool_use', id: c.id, name: c.name, input: c.arguments });
     } else {
-      push('user', { type: 'text', text: m.content || '(empty message)' });
+      for (const img of m.images ?? []) push('user', { type: 'image', source: { type: 'base64', media_type: img.mimetype, data: img.data } });
+      push('user', { type: 'text', text: m.content || (m.images?.length ? '(image)' : '(empty message)') });
     }
   }
   return { system, messages: out };

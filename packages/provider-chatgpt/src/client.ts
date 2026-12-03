@@ -36,7 +36,7 @@ export interface ModelInfo {
 // ---------- Request mapping (provider-neutral history -> Responses API) ----------
 
 type InputItem =
-  | { type: 'message'; role: 'user'; content: { type: 'input_text'; text: string }[] }
+  | { type: 'message'; role: 'user'; content: ({ type: 'input_text'; text: string } | { type: 'input_image'; image_url: string })[] }
   | { type: 'message'; role: 'assistant'; content: { type: 'output_text'; text: string }[] }
   | { type: 'function_call'; call_id: string; name: string; arguments: string }
   | { type: 'function_call_output'; call_id: string; output: string };
@@ -61,7 +61,15 @@ export function toResponsesInput(messages: ChatMessage[]): { instructions: strin
   const input: InputItem[] = [];
   for (const m of messages) {
     if (m.role === 'system') continue;
-    if (m.role === 'user') input.push({ type: 'message', role: 'user', content: [{ type: 'input_text', text: m.content }] });
+    if (m.role === 'user')
+      input.push({
+        type: 'message',
+        role: 'user',
+        content: [
+          { type: 'input_text', text: m.content || (m.images?.length ? '(image)' : '') },
+          ...(m.images ?? []).map(img => ({ type: 'input_image' as const, image_url: `data:${img.mimetype};base64,${img.data}` }))
+        ]
+      });
     else if (m.role === 'assistant') {
       if (m.content) input.push({ type: 'message', role: 'assistant', content: [{ type: 'output_text', text: m.content }] });
       for (const c of m.toolCalls ?? []) input.push({ type: 'function_call', call_id: c.id, name: c.name, arguments: JSON.stringify(c.arguments) });

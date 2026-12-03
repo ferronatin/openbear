@@ -47,8 +47,8 @@ npm start                # escaneie o QR code com o WhatsApp (--debug pra logs d
 </td>
 <td width="50%" valign="top">
 <img src=".github/assets/icon-chat.svg" width="40" height="40" alt=""><br>
-<b>Botões e listas</b><br>
-<sub>Horários, produtos e cardápio como opções clicáveis no WhatsApp, via BerryProtocol.</sub>
+<b>Mensagens ricas no WhatsApp</b><br>
+<sub>Botões, listas, botão de link e de copiar código (Pix), carrossel, imagens e localização, via BerryProtocol.</sub>
 </td>
 </tr>
 <tr>
@@ -66,8 +66,8 @@ npm start                # escaneie o QR code com o WhatsApp (--debug pra logs d
 <tr>
 <td width="50%" valign="top">
 <img src=".github/assets/icon-control.svg" width="40" height="40" alt=""><br>
-<b>Comandos do dono</b><br>
-<sub><code>/pause</code>, <code>/resume</code>, <code>/status</code> direto do seu WhatsApp.</sub>
+<b>Console do dono</b><br>
+<sub><code>/chats</code>, <code>/history</code>, <code>/pause</code>, <code>/send</code> no terminal onde o bot roda.</sub>
 </td>
 <td width="50%" valign="top">
 <img src=".github/assets/icon-tools.svg" width="40" height="40" alt=""><br>
@@ -85,6 +85,18 @@ npm start                # escaneie o QR code com o WhatsApp (--debug pra logs d
 <img src=".github/assets/icon-server.svg" width="40" height="40" alt=""><br>
 <b>Self-hosted</b><br>
 <sub>Seu servidor, seus dados. As conversas ficam em JSON simples em <code>.openbear/</code>.</sub>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<img src=".github/assets/icon-star.svg" width="40" height="40" alt=""><br>
+<b>Fotos e áudios</b><br>
+<sub>Entende as fotos e os áudios que o cliente manda (transcrição com Groq ou OpenAI). Dá pra desligar cada um.</sub>
+</td>
+<td width="50%" valign="top">
+<img src=".github/assets/icon-sliders.svg" width="40" height="40" alt=""><br>
+<b>Regras que ele não quebra</b><br>
+<sub>Escreva as regras do negócio uma vez: elas abrem o prompt e acompanham cada mensagem do cliente.</sub>
 </td>
 </tr>
 </table>
@@ -117,6 +129,8 @@ export default defineConfig({
   timezone: 'America/Sao_Paulo',
   knowledge: readFileSync(new URL('./knowledge.md', import.meta.url), 'utf8'),
   model: { provider: 'anthropic', model: 'claude-haiku-5-5' },
+  rules: ['Nunca dê descontos.', 'Só agende em horários cheios.'],
+  media: { images: true, audio: true },
   owners: ['5511999999999'],
   handoff: { keywords: ['atendente', 'humano'] }
 });
@@ -126,7 +140,11 @@ export default defineConfig({
 |---|---|
 | `model.provider` | `anthropic`, `openai` (qualquer API compatível; use `baseURL`) ou `chatgpt` |
 | `model.baseURL` | ex.: `https://openrouter.ai/api/v1`, `http://localhost:11434/v1` (Ollama) |
-| `owners` | Números que recebem os alertas e podem usar os `/comandos` |
+| `rules` | Regras que o agente sempre segue, mesmo se o cliente insistir |
+| `media.images` / `media.audio` | Ler fotos / entender áudios (padrão `true`) |
+| `media.transcription` | Transcrição de áudio (`baseURL`, `model`, `apiKey`). Padrão: Groq se tiver `GROQ_API_KEY`, senão OpenAI |
+| `owners` | Números que recebem um alerta no WhatsApp quando o cliente pede um humano |
+| `ownerCommandsOnWhatsApp` | Aceitar também `/comandos` enviados pelo WhatsApp (padrão `false`: use o terminal) |
 | `handoff.keywords` / `pauseMinutes` / `message` | Passagem pra humano na hora, sem chamar o modelo |
 | `memory.dir` / `maxMessages` / `maxFacts` | Onde e quanto ele lembra |
 | `whatsapp.authMethod` | `qr` (padrão) ou `pairing_code` com `whatsapp.phoneNumber` |
@@ -134,7 +152,18 @@ export default defineConfig({
 | `tools` / `disableTools` | Adiciona suas ferramentas, desliga as nativas |
 | `plugins` | Estende o agente |
 
-As chaves de API ficam no `.env`: `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` ou `OPENBEAR_API_KEY`.
+As chaves de API ficam no `.env`: `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` ou `OPENBEAR_API_KEY`, e `GROQ_API_KEY` para os áudios.
+
+### Fotos, áudios e regras
+
+- **Fotos** vão direto para o modelo (Claude, GPT e o login do ChatGPT leem imagens). Se o modelo não ler, o OpenBear tenta de novo sem a foto.
+- **Áudios** são transcritos e entregues ao modelo como texto. Pegue uma chave grátis em [console.groq.com](https://console.groq.com) e coloque `GROQ_API_KEY=...` no `.env`.
+- Desligue com `media: { images: false }` ou `media: { audio: false }`: o arquivo nem é baixado e o agente sabe que não pode ver ou ouvir.
+- **`rules`** ficam no topo do prompt e um lembrete curto vai junto da mensagem mais nova do cliente, onde o modelo presta mais atenção.
+
+### Console do dono
+
+O `openbear start` aceita comandos no mesmo terminal: `/chats`, `/history <número>`, `/pause <número> [minutos]`, `/resume <número>`, `/send <número> <texto>` (responde como equipe; o bot dá um passo atrás), `/status`, `/quit`.
 
 ## Entrar com o ChatGPT (sem API key)
 

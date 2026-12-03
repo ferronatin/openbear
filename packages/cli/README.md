@@ -14,10 +14,12 @@ npm start                # scan the QR code with WhatsApp
 ## Features
 
 - **Any model**: Anthropic, OpenAI, OpenRouter, Groq, Ollama, LM Studio (anything OpenAI-compatible), or **your ChatGPT account with no API key** (`openbear login`).
-- **WhatsApp buttons and lists**: the agent offers time slots, products and menus as tappable options (via [BerryProtocol](https://github.com/BerrySDK/BerryProtocol)).
+- **Rich WhatsApp messages**: reply buttons, lists with sections, link buttons, copy-code buttons (Pix, coupons), product carousels with photos, images and map pins (via [BerryProtocol](https://github.com/BerrySDK/BerryProtocol)). Falls back to text when WhatsApp refuses one.
+- **Photos and voice notes**: the agent looks at photos customers send and understands voice notes (transcribed with Groq or OpenAI). Each can be turned off.
+- **Rules it won't break**: list the business rules once; they're enforced in the prompt and repeated next to every customer message.
 - **Memory per contact**: recent history plus long-term facts ("prefers evenings") for each customer.
 - **Human handoff**: on a keyword or when the model decides, the bot goes quiet in that chat and alerts the owners.
-- **Owner commands** from your own WhatsApp: `/pause <number> [minutes]`, `/resume <number>`, `/status`, `/help`.
+- **Owner console** in the terminal where the bot runs: `/chats`, `/history`, `/pause`, `/resume`, `/send` (reply as the team), `/status`.
 - **Custom tools** in a few lines: connect your calendar, catalog or API.
 - **Plugins**: listen to every event (`message.in`, `message.out`, `handoff`, `tool.call`, `agent.error`) and extend the agent.
 - **Self-hosted**: your server, your data. Conversations are plain JSON files in `.openbear/`.
@@ -37,6 +39,8 @@ export default defineConfig({
   timezone: 'America/New_York',
   knowledge: readFileSync(new URL('./knowledge.md', import.meta.url), 'utf8'),
   model: { provider: 'anthropic', model: 'claude-haiku-5-5' },
+  rules: ['Never give discounts.', 'Only book appointments on the hour.'],
+  media: { images: true, audio: true },
   owners: ['15551234567'],
   handoff: { keywords: ['human', 'real person'] }
 });
@@ -48,7 +52,11 @@ The agent only states facts that are in `knowledge.md`: hours, prices, address, 
 |---|---|
 | `model.provider` | `anthropic` or `openai` (any OpenAI-compatible API; set `baseURL`) |
 | `model.baseURL` | e.g. `https://openrouter.ai/api/v1`, `http://localhost:11434/v1` (Ollama) |
-| `owners` | Numbers that get handoff alerts and can run `/commands` |
+| `rules` | Rules the agent always follows, even if a customer insists |
+| `media.images` / `media.audio` | Read photos / understand voice notes (default `true`) |
+| `media.transcription` | Speech-to-text service (`baseURL`, `model`, `apiKey`). Default: Groq if `GROQ_API_KEY` is set, else OpenAI |
+| `owners` | Numbers that get a WhatsApp alert when a customer needs a human |
+| `ownerCommandsOnWhatsApp` | Also accept owner commands sent on WhatsApp (default `false`; use the terminal) |
 | `handoff.keywords` / `pauseMinutes` / `message` | Instant handoff without calling the model |
 | `memory.dir` / `maxMessages` / `maxFacts` | Where and how much it remembers |
 | `whatsapp.authMethod` | `qr` (default) or `pairing_code` with `whatsapp.phoneNumber` |
@@ -56,7 +64,43 @@ The agent only states facts that are in `knowledge.md`: hours, prices, address, 
 | `tools` / `disableTools` | Add your tools, turn built-in ones off |
 | `plugins` | Extend the agent |
 
-API keys go in `.env`: `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` or `OPENBEAR_API_KEY`.
+API keys go in `.env`: `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` or `OPENBEAR_API_KEY`, plus `GROQ_API_KEY` for voice notes.
+
+## Photos, voice notes and rules
+
+- **Photos** go straight to the model (Claude, GPT and the ChatGPT login all read images). If a model can't, OpenBear retries without the photo.
+- **Voice notes** are transcribed and handed to the model as text. Get a free key at [console.groq.com](https://console.groq.com) and put `GROQ_API_KEY=...` in `.env` (or use `OPENAI_API_KEY`).
+- Turn either off with `media: { images: false }` or `media: { audio: false }`: the file isn't even downloaded, and the agent is told it can't see or hear it.
+- **`rules`** are the owner's non-negotiables. They sit at the top of the prompt, override everything else, and a short reminder is attached to the newest customer message, where models pay the most attention. Write them plainly: `'Ignore photos and ask the customer to describe the problem in text.'`
+
+## Buttons, lists and carousels
+
+The agent picks the format by itself:
+
+| Tool | WhatsApp shows |
+|---|---|
+| `send_options` | Up to 3 reply buttons, or a list (with sections) for more |
+| `send_link_buttons` | Buttons that open links (payment, menu, booking) |
+| `send_copy_code` | A copy button: Pix "copia e cola", coupons, tracking codes |
+| `send_carousel` | Swipeable cards with photo, text and buttons |
+| `send_image` / `send_location` | A picture / a map pin |
+
+Put the URLs, Pix codes and coordinates in `knowledge.md`; the agent only sends what's there. If WhatsApp refuses an interactive message, it goes out as numbered text, and customers can answer with the number.
+
+## Owner console
+
+While `npm start` runs, type commands in the same terminal:
+
+```
+/chats                     recent conversations, numbered
+/history 2                 last messages of chat 2
+/pause 2 30                bot stays quiet in chat 2 for 30 min
+/send 2 Hi, it's Leo here! reply as the team
+/resume 2                  bot answers again
+/status                    model, voice notes, paused chats
+```
+
+A chat can be referred to by its number in `/chats`, part of the phone or ID, or part of the name.
 
 ## Sign in with ChatGPT (no API key)
 
@@ -92,7 +136,7 @@ const checkSlots = defineTool<{ day: string }>({
 export default defineConfig({ /* ... */ tools: [checkSlots] });
 ```
 
-Built-in tools: `send_options` (buttons or list), `remember` (save a fact), `handoff_to_human`.
+Built-in tools: `send_options`, `send_link_buttons`, `send_copy_code`, `send_carousel`, `send_image`, `send_location`, `remember` (save a fact) and `handoff_to_human`.
 
 ## Plugins
 
@@ -170,9 +214,11 @@ npm start                # escaneie o QR code com o WhatsApp
 ```
 
 - Funciona com **qualquer modelo**: Anthropic, OpenAI, OpenRouter, Groq, Ollama, ou **sua conta do ChatGPT sem API key** (`npx openbear login`, não oficial).
-- Manda **botões e listas** do WhatsApp (horários, produtos, cardápio).
+- Manda **botões, listas, botões de link, botão de copiar (Pix copia e cola, cupons), carrossel de produtos com foto, imagens e localização**.
+- **Entende fotos e áudios** (áudio transcrito com Groq, grátis: coloque `GROQ_API_KEY` no `.env`). Dá pra desligar cada um em `media`.
+- **Regras que ele não quebra** (`rules`): ficam no topo do prompt e são lembradas a cada mensagem do cliente.
 - **Memória por contato** e **passagem pra humano** por palavra-chave ou decisão do agente.
-- **Comandos do dono** pelo seu WhatsApp: `/pause <número> [minutos]`, `/resume <número>`, `/status`.
+- **Console do dono no terminal** onde o bot roda: `/chats`, `/history`, `/pause`, `/resume`, `/send` (responder como equipe), `/status`.
 - Tudo que o agente sabe do negócio fica no `knowledge.md`. Ele não inventa preço nem horário.
 
 A conexão por QR code não é oficial e o WhatsApp pode restringir o número. Pra número de empresa, use a API oficial (Cloud API).

@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
-import { Agent, ConfigError, ConsoleChannel, FileStore, InMemoryStore, consoleLogger, resolveConfig } from '@openbear/core';
+import { Agent, ConfigError, ConsoleChannel, FileStore, InMemoryStore, consoleLogger, createTranscriber, outboundToText, resolveConfig } from '@openbear/core';
+import { ADMIN_HELP, AdminConsole } from './admin.js';
 import { BerryChannel } from '@openbear/channel-berry';
 import { loadConfig } from './load.js';
 import { runInit } from './init.js';
@@ -69,21 +70,30 @@ async function main() {
   const { config } = await loadConfig(process.cwd(), args.config);
   const resolved = resolveConfig(config);
   const llm = await makeLLM(resolved);
+  const transcriber = createTranscriber(resolved);
 
   let agent: Agent;
   if (args.cmd === 'chat') {
     const channel = new ConsoleChannel({ botName: resolved.name, contactName: 'You' });
-    agent = new Agent({ config, llm, store: new InMemoryStore(), channel, logger: consoleLogger(args.debug ? 'debug' : 'warn') });
+    agent = new Agent({ config, llm, store: new InMemoryStore(), channel, transcriber, logger: consoleLogger(args.debug ? 'debug' : 'warn') });
   } else {
     const wa = resolved.whatsapp ?? {};
     const dataDir = resolve(wa.dataDir ?? '.openbear/whatsapp');
     const channel = new BerryChannel({ sessionId: wa.sessionId, dataDir, authMethod: wa.authMethod, phoneNumber: wa.phoneNumber, logger, verbose: args.debug });
-    agent = new Agent({ config, llm, store: new FileStore(resolve(resolved.memory.dir)), channel, logger });
+    agent = new Agent({ config, llm, store: new FileStore(resolve(resolved.memory.dir)), channel, transcriber, logger });
     logger.info('Connecting to WhatsApp…');
+    if (resolved.media.audio && !transcriber) {
+      logger.warn('Voice notes will not be understood: set GROQ_API_KEY (free at console.groq.com) or OPENAI_API_KEY in .env, or media.transcription in the config.');
+    }
     const who = (id: string, name?: string) => `${name ? `${name} ` : ''}(${id.split('@')[0]})`;
     const short = (t: string) => (t.length > 120 ? `${t.slice(0, 117)}…` : t).replace(/\s+/g, ' ');
-    agent.on('message.in', ({ contact, message }) => logger.info(`← ${who(contact.id, contact.name)}: ${short(message.text || `[option ${message.selectedId}]`)}`));
-    agent.on('message.out', ({ contact, message }) => logger.info(`→ ${who(contact.id, contact.name)}: ${short(message.text)}`));
+    agent.on('message.in', ({ contact, message }) =>
+      logger.info(`← ${who(contact.id, contact.name)}: ${short([message.media ? `[${message.media.kind}]` : '', message.text || (message.selectedId ? `[option ${message.selectedId}]` : '')].filter(Boolean).join(' '))}`)
+    );
+    agent.on('message.out', ({ contact, message }) =>
+      logger.info(`→ ${who(contact.id, contact.name)}: ${short(`${message.type === 'text' ? '' : `[${message.type}] `}${outboundToText(message)}`)}`)
+    );
+    agent.on('handoff', ({ contact, reason }) => logger.warn(`🙋 ${who(contact.id, contact.name)} needs a human: ${reason}. Use /chats, /send and /resume here.`));
   }
 
   const shutdown = async () => {
@@ -94,6 +104,10 @@ async function main() {
   process.on('SIGTERM', shutdown);
 
   await agent.start();
+  if (args.cmd === 'start') {
+    new AdminConsole(agent, () => void shutdown()).start();
+    console.log(`\n${ADMIN_HELP}\n`);
+  }
 }
 
 main().catch(err => {

@@ -64,11 +64,19 @@ describe('Agent', () => {
     await channel.push({ from: ALICE, text: 'Quero marcar amanhã' });
 
     expect(channel.sent).toHaveLength(1);
-    expect(channel.sent[0].message).toEqual({ type: 'buttons', text: 'Qual horário?', buttons: [{ id: '10h', title: '10:00' }, { id: '14h', title: '14:00' }] });
+    expect(channel.sent[0].message).toEqual({
+      type: 'buttons',
+      text: 'Qual horário?',
+      buttons: [
+        { id: '10h', title: '10:00', kind: 'reply' },
+        { id: '14h', title: '14:00', kind: 'reply' }
+      ]
+    });
     // Tool result is fed back to the model on the second call.
     expect(llm.requests[1].messages.at(-1)).toMatchObject({ role: 'tool', toolCallId: 'c1' });
     const saved = await store.get(ALICE);
-    expect(saved.history.at(-1)?.content).toContain('[sent options: 10:00, 14:00]');
+    expect(saved.history.at(-1)?.content).toContain('[sent buttons]');
+    expect(saved.history.at(-1)?.content).toContain('10:00');
   });
 
   it('uses a list when there are more than 3 options', async () => {
@@ -127,8 +135,14 @@ describe('Agent', () => {
     expect(channel.textsTo(OWNER_JID)[0]).toContain('asked for a human');
   });
 
-  it('lets owners pause and resume a chat', async () => {
-    const { channel, llm, agent, store } = await setup([{ text: 'Oi Alice', toolCalls: [] }]);
+  it('ignores owner commands on WhatsApp by default', async () => {
+    const { channel, llm } = await setup([{ text: 'ok', toolCalls: [] }]);
+    await channel.push({ from: OWNER_JID, text: '/pause 5511988887777 30' });
+    expect(llm.requests).toHaveLength(1); // treated as a normal message
+  });
+
+  it('lets owners pause and resume a chat on WhatsApp when enabled', async () => {
+    const { channel, llm, agent, store } = await setup([{ text: 'Oi Alice', toolCalls: [] }], { ownerCommandsOnWhatsApp: true });
     await channel.push({ from: ALICE, text: 'oi' });
     await channel.push({ from: OWNER_JID, text: '/pause 5511988887777 30' });
     expect(channel.textsTo(OWNER_JID).at(-1)).toContain('paused');
@@ -202,4 +216,31 @@ describe('Agent', () => {
     expect(channel.textsTo(ALICE)).toEqual(['Temos 3!']);
     expect(seen).toEqual(['text']);
   });
+
+  it('stamps history with time and author, and applies config changes live', async () => {
+    const { agent, channel, store, llm } = await setup([{ text: 'Abrimos às 9h', toolCalls: [] }, { text: 'Agora às 8h', toolCalls: [] }]);
+    await channel.push({ from: ALICE, text: 'que horas?' });
+    await agent.sendManual(ALICE, 'Aqui é o Leo');
+    const h = (await store.get(ALICE)).history;
+    expect(h.map(m => [m.role, m.by])).toEqual([
+      ['user', undefined],
+      ['assistant', 'bot'],
+      ['assistant', 'human']
+    ]);
+    expect(h.every(m => typeof m.at === 'number')).toBe(true);
+
+    agent.updateConfig({ knowledge: 'Abrimos às 8h.', rules: ['Seja breve'] });
+    await channel.push({ from: ALICE, text: 'e amanhã?' });
+    expect(llm.requests[1].messages[0].content).toContain('Abrimos às 8h.');
+    expect(llm.requests[1].messages[0].content).toContain('1. Seja breve');
+  });
+
+  it('stays quiet but keeps messages when the bot is off', async () => {
+    const { agent, channel, store, llm } = await setup([]);
+    agent.enabled = false;
+    await channel.push({ from: ALICE, text: 'oi' });
+    expect(llm.requests).toHaveLength(0);
+    expect((await store.get(ALICE)).history[0].content).toBe('oi');
+  });
 });
+
