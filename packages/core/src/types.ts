@@ -67,6 +67,10 @@ export type OutboundMessage =
     }
   | { type: 'carousel'; text: string; footer?: string; cards: CarouselCard[] }
   | { type: 'image'; url: string; caption?: string }
+  /** `voice`: show it as a voice note (WhatsApp wants OGG/Opus for those). */
+  | { type: 'audio'; url: string; voice?: boolean; mimetype?: string }
+  | { type: 'video'; url: string; caption?: string; mimetype?: string }
+  | { type: 'document'; url: string; fileName?: string; caption?: string; mimetype?: string }
   | { type: 'location'; latitude: number; longitude: number; name?: string; address?: string };
 
 /** Plain-text version of any outbound message, for channels (or fallbacks) that can't show it natively. */
@@ -100,7 +104,12 @@ export function outboundToText(m: OutboundMessage): string {
       return [m.text, ...m.cards.map(cardText)].join('\n\n');
     }
     case 'image':
+    case 'video':
       return [m.caption, m.url].filter(Boolean).join('\n');
+    case 'audio':
+      return `🎧 ${m.url}`;
+    case 'document':
+      return [`📎 ${m.fileName ?? 'arquivo'}`, m.caption, m.url].filter(Boolean).join('\n');
     case 'location':
       return [m.name && `📍 *${m.name}*`, m.address, `https://maps.google.com/?q=${m.latitude},${m.longitude}`].filter(Boolean).join('\n');
   }

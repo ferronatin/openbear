@@ -56,12 +56,31 @@ describe('BerryChannel', () => {
       sendMessage: async (to: string, p: unknown) => void calls.push(['message', to, p]),
       sendCarousel: async (to: string, p: unknown) => void calls.push(['carousel', to, p]),
       sendImage: async (to: string, p: unknown) => void calls.push(['image', to, p]),
+      sendAudio: async (to: string, p: unknown) => void calls.push(['audio', to, p]),
+      sendDocument: async (to: string, p: unknown) => void calls.push(['document', to, p]),
       sendLocation: async (to: string, p: unknown) => void calls.push(['location', to, p]),
       sendPresence: async (s: string, to: string) => void calls.push(['presence', s, to]),
       disconnect: async () => void calls.push(['disconnect'])
     };
     return { client: client as unknown as BerryLike, handlers, calls };
   }
+
+  it('sends audio files, voice notes and documents', async () => {
+    const { client, calls } = fakeClient();
+    const ch = new BerryChannel({ client });
+    await ch.start(async () => undefined);
+
+    // Audio files, voice notes (ptt) and documents.
+    const { writeFile } = await import('node:fs/promises');
+    const voicePath = `${process.env.TMPDIR ?? '/tmp'}/ob-voice-${process.pid}.ogg`;
+    await writeFile(voicePath, Buffer.from('OggS'));
+    calls.length = 0;
+    await ch.send('a@s.whatsapp.net', { type: 'audio', url: 'https://x.test/a.mp3' });
+    await ch.send('a@s.whatsapp.net', { type: 'audio', url: voicePath, voice: true });
+    await ch.send('a@s.whatsapp.net', { type: 'document', url: 'https://x.test/c.pdf', fileName: 'c.pdf' });
+    expect(calls.map(c => c[0])).toEqual(['audio', 'message', 'document']);
+    expect(calls[1][2]).toMatchObject({ ptt: true, mimetype: 'audio/ogg; codecs=opus' });
+  });
 
   it('connects, forwards messages and sends every message type', async () => {
     const { client, handlers, calls } = fakeClient();

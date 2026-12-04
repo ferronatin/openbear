@@ -1,4 +1,5 @@
 import { mkdirSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { BerryProtocol, type IncomingMessage } from 'berryprotocol';
 import { pino } from 'pino';
 import { outboundToText, type ActionButton, type Channel, type ChannelStatus, type ContactId, type InboundHandler, type InboundMessage, type Logger, type OutboundMessage } from '@openbear/core';
@@ -30,6 +31,8 @@ export type BerryLike = Pick<
   | 'connectWithQr'
   | 'connectWithPairingCode'
   | 'sendText'
+  | 'sendAudio'
+  | 'sendDocument'
   | 'sendButtons'
   | 'sendList'
   | 'sendMessage'
@@ -327,6 +330,20 @@ export class BerryChannel implements Channel {
       case 'image':
         await this.c.sendImage(to, { url: message.url, caption: message.caption });
         return;
+      case 'audio':
+        if (message.voice) {
+          // A voice note (the SDK's sendAudio always sends a plain audio file).
+          await this.c.sendMessage(to, { audio: await loadFile(message.url), mimetype: message.mimetype ?? 'audio/ogg; codecs=opus', ptt: true });
+          return;
+        }
+        await this.c.sendAudio(to, { url: message.url, mimetype: message.mimetype });
+        return;
+      case 'video':
+        await this.c.sendMessage(to, { video: await loadFile(message.url), caption: message.caption, mimetype: message.mimetype ?? 'video/mp4' });
+        return;
+      case 'document':
+        await this.c.sendDocument(to, { url: message.url, fileName: message.fileName, caption: message.caption, mimetype: message.mimetype });
+        return;
       case 'location':
         await this.c.sendLocation(to, { latitude: message.latitude, longitude: message.longitude, name: message.name, address: message.address });
         return;
@@ -357,4 +374,12 @@ export class BerryChannel implements Channel {
   async stop(): Promise<void> {
     await this.client?.disconnect();
   }
+}
+
+/** A file to send: a web link or a path on this machine. */
+async function loadFile(where: string): Promise<Buffer> {
+  if (!/^https?:\/\//i.test(where)) return readFile(where);
+  const res = await fetch(where, { signal: AbortSignal.timeout(30_000) });
+  if (!res.ok) throw new Error(`could not download ${where} (${res.status})`);
+  return Buffer.from(await res.arrayBuffer());
 }
