@@ -185,6 +185,8 @@ export interface ChatGPTClientOptions {
   now?: () => number;
 }
 
+const AUDIO_EXT: Record<string, string> = { 'audio/ogg': 'ogg', 'audio/opus': 'ogg', 'audio/mpeg': 'mp3', 'audio/mp4': 'm4a', 'audio/aac': 'm4a', 'audio/wav': 'wav', 'audio/x-wav': 'wav', 'audio/webm': 'webm', 'audio/flac': 'flac', 'audio/amr': 'amr' };
+
 export class ChatGPTClient {
   private readonly backend: string;
   private readonly originator: string;
@@ -209,14 +211,35 @@ export class ChatGPTClient {
 
   /** Sends once; on 401 refreshes the session and retries once. */
   private async send(path: string, init: (c: { accessToken: string; accountId: string }) => RequestInit): Promise<Response> {
+    const url = /^https?:/.test(path) ? path : `${this.backend}${path}`;
     let creds = await this.tokens.credentials();
-    let res = await this.doFetch(`${this.backend}${path}`, init(creds));
+    let res = await this.doFetch(url, init(creds));
     if (res.status === 401) {
       await res.body?.cancel().catch(() => undefined);
       creds = await this.tokens.credentials(creds.accessToken);
-      res = await this.doFetch(`${this.backend}${path}`, init(creds));
+      res = await this.doFetch(url, init(creds));
     }
     return res;
+  }
+
+  /**
+   * Speech to text with the same ChatGPT plan (the endpoint the Codex app uses for voice input).
+   * Unofficial, like the rest of this backend.
+   */
+  async transcribe(audio: Buffer, mimetype?: string, language?: string): Promise<string> {
+    const type = (mimetype ?? 'audio/ogg').split(';')[0].trim() || 'audio/ogg';
+    const ext = AUDIO_EXT[type] ?? 'ogg';
+    const url = `${this.backend.replace(/\/codex$/, '')}/transcribe`;
+    const res = await this.send(url, c => {
+      const form = new FormData();
+      form.append('file', new Blob([new Uint8Array(audio)], { type }), `audio.${ext}`);
+      if (language) form.append('language', language);
+      return { method: 'POST', headers: { authorization: `Bearer ${c.accessToken}`, 'chatgpt-account-id': c.accountId, originator: this.originator, accept: 'application/json' }, body: form };
+    });
+    if (!res.ok) throw apiError(res.status, await res.text(), this.now());
+    const json = (await res.json()) as { text?: unknown };
+    if (typeof json.text !== 'string') throw new ChatGPTApiError('The transcription came back without text.', res.status);
+    return json.text.trim();
   }
 
   async listModels(): Promise<ModelInfo[]> {

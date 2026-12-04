@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import type { CompletionRequest, CompletionResult, LLM } from '@openbear/core';
+import type { CompletionRequest, CompletionResult, LLM, Transcriber } from '@openbear/core';
 import {
   ChatGPTAuthError,
   DEVICE_CODE_TTL_MS,
@@ -112,5 +112,10 @@ export class ChatGPTProvider implements LLM {
 
   async complete(req: CompletionRequest): Promise<CompletionResult> {
     return this.client.complete(req, await this.model(), this.opts.reasoningEffort);
+  }
+
+  /** Voice notes to text with the same signed-in ChatGPT plan (no API key). */
+  transcriber(language?: string): Transcriber {
+    return { id: 'chatgpt', transcribe: (audio, mimetype) => this.client.transcribe(audio, mimetype, language) };
   }
 }

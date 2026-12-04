@@ -40,6 +40,11 @@ function fakeOpenAI(opts: { pendingPolls?: number; failFirstResponses401?: boole
       if (body.grant_type === 'refresh_token') refreshes++;
       return Response.json(issue());
     }
+    if (url === 'https://chatgpt.com/backend-api/transcribe') {
+      const form = init.body as FormData;
+      const file = form.get('file') as File;
+      return Response.json({ text: ` ${file.name}:${file.type}:${form.get('language')}:${(await file.arrayBuffer()).byteLength} ` });
+    }
     if (url.includes('/models')) return Response.json({ models: [{ slug: 'model-b', priority: 2 }, { slug: 'model-a', display_name: 'Model A', priority: 1 }, { slug: 'hidden', visibility: 'hide' }] });
     if (url.endsWith('/responses')) {
       if (unauthorizedOnce) {
@@ -143,6 +148,15 @@ describe('ChatGPT completions', () => {
     const { fake, p } = await loggedIn({}, { model: 'model-b' });
     await p.complete({ messages: [{ role: 'user', content: 'oi' }] });
     expect(fake.requests.find(r => r.url.endsWith('/responses'))!.body).toMatchObject({ model: 'model-b' });
+  });
+
+  it('transcribes voice notes with the same ChatGPT sign-in', async () => {
+    const { fake, p } = await loggedIn();
+    const text = await p.transcriber('pt').transcribe(Buffer.from('OggS1234'), 'audio/ogg; codecs=opus');
+    expect(text).toBe('audio.ogg:audio/ogg:pt:8');
+    const req = fake.requests.find(r => r.url.endsWith('/transcribe'))!;
+    expect(req.headers).toMatchObject({ 'chatgpt-account-id': 'acc_1', originator: 'openbear' });
+    expect(req.headers.authorization).toMatch(/^Bearer /);
   });
 
   it('lists visible models sorted by priority', async () => {
