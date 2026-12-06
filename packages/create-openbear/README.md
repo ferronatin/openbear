@@ -1,23 +1,20 @@
 # create-openbear
 
-Creates an [OpenBear](https://github.com/ferronatin/openbear) agent, the open source AI assistant for WhatsApp, step by step.
+Installs [OpenBear](https://github.com/ferronatin/openbear), the open source AI assistant for WhatsApp, and opens its panel.
 
 ```bash
 npm create openbear@latest
 # or: npx create-openbear · pnpm create openbear · yarn create openbear · bun create openbear
 ```
 
-It asks for the business, the assistant's name, the kind of business and which AI answers (ChatGPT login, Claude, OpenAI, OpenRouter or Ollama), writes `openbear.config.ts`, `knowledge.md`, `.env` and `package.json`, installs the dependencies, signs you in to ChatGPT when you pick it, and lets you start chatting or connect WhatsApp right away.
+It asks how to run it (Docker, plain Node.js, or a server), the folder and the port, starts OpenBear and opens **http://localhost:3000**. Everything else (password, AI, knowledge, WhatsApp QR code) is set up in the panel.
 
-Keys: ↑↓ or numbers to pick, Enter to confirm, Esc to go back a step, Ctrl+C to cancel.
-
-## Options
+Keys: ↑↓ or numbers to pick, Enter to confirm, Esc to go back, Ctrl+C to cancel.
 
 ```
-create-openbear [folder] [--lang pt|en|es] [--yes] [--skip-install]
+create-openbear [folder] [--lang pt|en|es] [--port 3000] [--yes]
 ```
 
-- `--yes`: no questions (ChatGPT login, default names). Good for scripts.
-- `--skip-install`: only write the files.
+On a server: `curl -fsSL https://raw.githubusercontent.com/ferronatin/openbear/main/install.sh | sudo bash`
 
 MIT

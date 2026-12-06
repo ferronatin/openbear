@@ -22,16 +22,27 @@
 
 ## Quickstart
 
+OpenBear comes with a panel: install it, open the browser and set everything up there (password, AI, what the assistant knows, WhatsApp QR code). Pick one:
+
+**Docker**
+
+```bash
+docker run -d --name openbear -p 3000:3000 -v openbear:/data --restart unless-stopped ghcr.io/ferronatin/openbear
+```
+
+**On a server (VPS), with HTTPS on your domain**
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/ferronatin/openbear/main/install.sh | sudo bash
+```
+
+**Guided installer (Docker or plain Node.js)**
+
 ```bash
 npm create openbear@latest
 ```
 
-The installer asks a few questions (business, assistant name, which AI), creates the project, installs it and signs you in to ChatGPT if you pick that. Then:
-
-```bash
-npm run chat             # try it in the terminal first
-npm start                # scan the QR code with WhatsApp (add --debug for verbose logs)
-```
+Then open **http://localhost:3000**. Prefer config files and the terminal? `npx @openbear/cli chat` and `start` still work with an `openbear.config.ts` (see [Configure](#configure)).
 
 <p align="center">
 <picture>
@@ -120,7 +131,7 @@ Each contact gets its own queue, history and facts. The agent only states what's
 
 ## Configure
 
-`npm create openbear@latest` (or `npx openbear init`) creates `openbear.config.ts`, `knowledge.md` and `.env`:
+To configure with files instead, create `openbear.config.ts`, `knowledge.md` and `.env`:
 
 ```ts
 import { readFileSync } from 'node:fs';

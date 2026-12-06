@@ -1,0 +1,15 @@
+# OpenBear with Docker Compose: `docker compose up -d`, then open http://localhost:3000
+services:
+  openbear:
+    image: ghcr.io/ferronatin/openbear:latest
+    container_name: openbear
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    volumes:
+      - openbear_data:/data
+    environment:
+      - TZ=America/Sao_Paulo
+
+volumes:
+  openbear_data:

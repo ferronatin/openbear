@@ -1,0 +1,576 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenBear</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 12' shape-rendering='crispEdges'%3E%3Cpath fill='%236D4AFF' d='M1 0h3v1H1zM12 0h3v1h-3zM0 1h16v10H0z'/%3E%3C/svg%3E">
+<style>
+  :root { --bear: #6D4AFF; --bear-deep: #5132E0; --lilac: #C4B5FD; --soft: #EEE9FF; --ink: #16121F; --mute: #6B6478; --line: #E6E1EC; --bg: #F6F4FB; --ok: #15803D; --okbg: #E3F6EC; --warn: #B45309; --warnbg: #FEF3C7; --bad: #B91C1C; --badbg: #FEE2E2; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  a { color: var(--bear-deep); }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 28px 20px 60px; }
+  .center { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 20px; padding: 24px; }
+  .stack { display: flex; flex-direction: column; gap: 14px; }
+  .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+  h1 { font-size: 28px; line-height: 1.15; margin: 0; letter-spacing: -0.02em; }
+  h2 { font-size: 19px; margin: 0; letter-spacing: -0.01em; }
+  p { margin: 0; }
+  .mute { color: var(--mute); }
+  .small { font-size: 13px; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  label.field { display: flex; flex-direction: column; gap: 6px; font-weight: 600; font-size: 14px; }
+  label.field input, label.field textarea, label.field select { font-weight: 400; }
+  label.field .hint { font-weight: 400; color: var(--mute); font-size: 13px; }
+  input[type=text], input[type=password], input[type=url], input:not([type]), select, textarea { width: 100%; border: 1px solid #DAD5E3; border-radius: 12px; padding: 11px 13px; background: #fff; outline: none; transition: border-color .15s, box-shadow .15s; }
+  input:focus, select:focus, textarea:focus { border-color: var(--bear); box-shadow: 0 0 0 3px #6D4AFF22; }
+  textarea { min-height: 120px; resize: vertical; line-height: 1.5; }
+  textarea.big { min-height: 360px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13.5px; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 20px; border-radius: 999px; border: 1px solid var(--line); background: #fff; font-weight: 600; cursor: pointer; transition: transform .05s, background .15s, border-color .15s; text-decoration: none; color: var(--ink); }
+  .btn:hover { border-color: var(--ink); }
+  .btn:active { transform: translateY(1px); }
+  .btn.primary { background: var(--bear); border-color: var(--bear); color: #fff; }
+  .btn.primary:hover { background: var(--bear-deep); }
+  .btn.danger { color: var(--bad); }
+  .btn:disabled { opacity: .55; cursor: default; }
+  .btn.small { min-height: 36px; padding: 0 14px; font-size: 14px; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; background: var(--soft); color: var(--bear-deep); }
+  .pill.ok { background: var(--okbg); color: var(--ok); }
+  .pill.warn { background: var(--warnbg); color: var(--warn); }
+  .pill.bad { background: var(--badbg); color: var(--bad); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+  .notice { border-radius: 14px; padding: 12px 14px; font-size: 14px; background: var(--soft); color: #3B2A8C; }
+  .notice.warn { background: var(--warnbg); color: #7C2D12; }
+  .notice.bad { background: var(--badbg); color: #7F1D1D; }
+  .notice.ok { background: var(--okbg); color: #14532D; }
+  .choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+  .choice { text-align: left; border: 1.5px solid var(--line); border-radius: 16px; padding: 14px; background: #fff; cursor: pointer; display: flex; flex-direction: column; gap: 4px; transition: border-color .15s, background .15s; }
+  .choice:hover { border-color: #BDB2D6; }
+  .choice.on { border-color: var(--bear); background: #F8F5FF; box-shadow: 0 0 0 3px #6D4AFF1A; }
+  .choice b { font-size: 15px; }
+  .choice span { font-size: 13px; color: var(--mute); }
+  .choice .tag { align-self: flex-start; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--bear-deep); background: var(--soft); padding: 2px 8px; border-radius: 99px; }
+  .switch { width: 46px; height: 28px; border-radius: 99px; background: #D9D3E3; border: 0; position: relative; cursor: pointer; flex: none; transition: background .15s; }
+  .switch::after { content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px #0003; transition: left .15s; }
+  .switch.on { background: var(--bear); }
+  .switch.on::after { left: 21px; }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand b { font-size: 20px; letter-spacing: -0.02em; }
+  .steps { display: flex; gap: 6px; flex-wrap: wrap; }
+  .step { display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; border-radius: 99px; font-size: 13.5px; font-weight: 600; color: var(--mute); background: #fff; border: 1px solid var(--line); }
+  .step i { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 12px; background: var(--bg); }
+  .step.on { color: var(--bear-deep); border-color: var(--bear); }
+  .step.on i { background: var(--bear); color: #fff; }
+  .step.done i { background: var(--okbg); color: var(--ok); }
+  .qr { width: 264px; height: 264px; border-radius: 16px; border: 1px solid var(--line); background: #fff; display: grid; place-items: center; overflow: hidden; }
+  .qr svg { width: 100%; height: 100%; }
+  .code { font: 700 30px/1 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .12em; background: var(--soft); color: var(--bear-deep); padding: 14px 18px; border-radius: 14px; text-align: center; }
+  .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin: 22px 0 20px; overflow-x: auto; }
+  .tab { border: 0; background: none; padding: 10px 14px; font-weight: 600; color: var(--mute); cursor: pointer; border-bottom: 2px solid transparent; white-space: nowrap; }
+  .tab.on { color: var(--ink); border-color: var(--bear); }
+  .stat { display: flex; flex-direction: column; gap: 2px; }
+  .stat b { font-size: 28px; letter-spacing: -0.02em; }
+  .activity { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+  .activity li { display: flex; gap: 10px; padding: 9px 0; border-top: 1px solid #F0ECF5; font-size: 14px; align-items: baseline; }
+  .activity li:first-child { border-top: 0; }
+  .activity .who { font-family: ui-monospace, Menlo, monospace; font-size: 12.5px; color: var(--mute); flex: none; }
+  .activity .txt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .spin { width: 16px; height: 16px; border: 2px solid #fff6; border-top-color: #fff; border-radius: 50%; animation: s .7s linear infinite; }
+  .spin.dark { border-color: #6D4AFF33; border-top-color: var(--bear); }
+  @keyframes s { to { transform: rotate(360deg); } }
+  .toast { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 10px 18px; border-radius: 99px; font-size: 14px; font-weight: 600; box-shadow: 0 8px 30px #0003; z-index: 9; }
+  .lang { display: flex; gap: 4px; }
+  .lang button { border: 1px solid var(--line); background: #fff; border-radius: 99px; padding: 4px 10px; font-size: 13px; cursor: pointer; }
+  .lang button.on { border-color: var(--bear); color: var(--bear-deep); font-weight: 700; }
+  .bear { image-rendering: pixelated; flex: none; }
+  .blink { animation: blink 5s infinite; }
+  @keyframes blink { 0%, 96%, 100% { transform: none; } 98% { transform: scaleY(.1); } }
+  .footer { margin-top: 34px; font-size: 12.5px; color: var(--mute); text-align: center; }
+  @media (max-width: 640px) { h1 { font-size: 24px; } .card { padding: 18px; } .qr { width: 220px; height: 220px; } }
+</style>
+</head>
+<body>
+<div id="app"><div class="center"><div class="spin dark"></div></div></div>
+<script>
+(() => {
+'use strict';
+
+/* ---------- words ---------- */
+const W = {
+  pt: {
+    welcome: 'Bem-vindo ao OpenBear', welcomeSub: 'Seu atendente de IA no WhatsApp. Vamos deixar tudo pronto em poucos minutos.',
+    createPw: 'Crie a senha do painel', createPwHint: 'Só você vai entrar aqui. Mínimo de 8 caracteres.', password: 'Senha', confirmPw: 'Repita a senha', pwMismatch: 'As senhas não são iguais.', start: 'Começar',
+    login: 'Entrar no painel', enter: 'Entrar', wrongPw: 'Senha errada.', tooMany: 'Muitas tentativas. Espere um minuto.', shortPw: 'Use pelo menos 8 caracteres.',
+    steps: ['Negócio', 'IA', 'Conhecimento', 'WhatsApp', 'Pronto'],
+    next: 'Continuar', back: 'Voltar', save: 'Salvar', saved: 'Salvo!', saving: 'Salvando…',
+    s1: 'Conte sobre o seu negócio', s1Sub: 'O atendente usa isso para se apresentar e responder do jeito certo.',
+    business: 'Nome do negócio', businessPh: 'Barbearia do Léo', assistant: 'Nome do atendente', kind: 'Tipo de negócio',
+    kinds: { beauty: ['Barbearia ou salão', 'serviços com horário marcado'], food: ['Restaurante ou delivery', 'cardápio, entrega e pagamento'], store: ['Loja', 'produtos, envio e trocas'], health: ['Clínica ou consultório', 'consultas e convênios'], other: ['Outro', 'começa com um modelo simples'] },
+    timezone: 'Fuso horário', owner: 'Seu WhatsApp', ownerHint: 'Só números, com DDI e DDD (ex.: 5511999999999). Você recebe um aviso quando um cliente pedir um humano. Opcional.',
+    s2: 'Qual IA vai responder?', s2Sub: 'Dá para trocar depois, quando quiser.',
+    providers: { chatgpt: ['ChatGPT', 'entra com a sua conta, sem chave de API', 'recomendado'], anthropic: ['Claude', 'Anthropic, com chave de API'], openai: ['OpenAI', 'com chave de API'], openrouter: ['OpenRouter', 'centenas de modelos com uma chave'], ollama: ['Ollama', 'roda no seu computador, grátis'] },
+    chatgptLogin: 'Entrar com o ChatGPT', chatgptSteps: 'Abra o link, entre na sua conta e digite este código:', openLink: 'Abrir auth.openai.com', waiting: 'Esperando você aprovar…', connectedAs: 'Conectado como', plan: 'plano', disconnect: 'Desconectar',
+    chatgptNote: 'O login do ChatGPT não é oficial (usa o mesmo acesso do Codex). A OpenAI pode mudar isso sem aviso. Para uso profissional, prefira uma chave de API.',
+    chatgptDevice: 'Se aparecer erro, ative "Device code authorization for Codex" em chatgpt.com → Configurações → Segurança.',
+    apiKey: 'Chave de API', keyStored: 'Chave salva. Cole outra só se quiser trocar.', keyWhere: 'Crie a chave em', model: 'Modelo', modelAuto: 'Automático (o primeiro da sua conta)', baseURL: 'Endereço do servidor',
+    test: 'Testar a IA', testing: 'Testando…', testOk: 'Funcionou! A IA respondeu:', testFail: 'Não funcionou:',
+    audio: 'Entender áudios', audioHint: 'Com uma chave grátis da Groq (console.groq.com), o atendente entende áudios. Sem ela, pede para o cliente escrever.', groqKey: 'Chave da Groq (opcional)', groqStored: 'Chave da Groq salva.',
+    s3: 'O que o atendente precisa saber', s3Sub: 'Ele só responde com base neste texto: horários, preços, endereço, regras. Troque o que está entre [colchetes].',
+    knowledge: 'Conhecimento', personaL: 'Jeito de falar', personaHint: 'Como o atendente se apresenta e o tom das respostas.', rules: 'Regras', rulesHint: 'Uma por linha. Ele segue mesmo se o cliente insistir.',
+    s4: 'Conecte o WhatsApp', s4Sub: 'No celular do negócio: WhatsApp → Configurações → Dispositivos conectados → Conectar dispositivo. Aponte para o código.',
+    connecting: 'Conectando…', qrHint: 'O código muda a cada poucos segundos. Ele atualiza sozinho.', waOpen: 'WhatsApp conectado!', waClosed: 'A conexão caiu. Tentando de novo…', waOff: 'Desligado', waLoggedOut: 'O WhatsApp foi desconectado no celular.', reconnect: 'Conectar de novo', unlink: 'Desconectar este WhatsApp', unlinkAsk: 'Desconectar este WhatsApp? Vai precisar ler o QR de novo.', skip: 'Fazer depois',
+    s5: 'Tudo pronto!', s5Sub: 'Ligue o atendente e mande uma mensagem de OUTRO celular para o número conectado para testar.',
+    turnOn: 'Ligar o atendente', fixFirst: 'Antes de ligar, falta:', needAi: 'configurar a IA', needWa: 'conectar o WhatsApp',
+    tabs: ['Visão geral', 'Atendente', 'IA', 'WhatsApp', 'Conta'],
+    botOn: 'Atendente ligado', botOff: 'Atendente desligado', botOffHint: 'Desligado: as mensagens chegam, mas ninguém responde.',
+    msgsIn: 'mensagens recebidas', msgsOut: 'respostas enviadas', sinceStart: 'desde que o servidor ligou',
+    recent: 'Últimas mensagens', recentEmpty: 'Nenhuma mensagem ainda. Mande um "oi" de outro celular.', handoff: 'pediu um humano',
+    aiReady: 'IA configurada', aiNot: 'IA não configurada', errs: { chatgpt_login: 'Entre com a sua conta do ChatGPT.', no_key: 'Falta a chave de API.', no_model: 'Escolha o modelo.', no_ai: 'Configure a IA.' },
+    handoffTitle: 'Passar para um humano', handoffKw: 'Palavras que chamam um humano', handoffKwHint: 'Uma por linha. Quando o cliente escreve uma delas, o atendente para e avisa você.', handoffMsg: 'Mensagem ao chamar um humano',
+    images: 'Ler fotos que os clientes mandam',
+    account: 'Senha do painel', currentPw: 'Senha atual', newPw: 'Nova senha', changePw: 'Trocar senha', pwChanged: 'Senha trocada.', logout: 'Sair', dataDir: 'Pasta dos dados', version: 'Versão',
+    lang: 'Idioma do atendente e do painel', proHint: 'Precisa de caixa de entrada com equipe, vários números, campanhas e fluxos?', proLink: 'Conheça o OpenBear Pro',
+    err: 'Algo deu errado. Tente de novo.', offline: 'Sem conexão com o servidor do OpenBear.'
+  },
+  en: {
+    welcome: 'Welcome to OpenBear', welcomeSub: 'Your AI assistant for WhatsApp. Let’s get everything ready in a few minutes.',
+    createPw: 'Create the panel password', createPwHint: 'Only you sign in here. At least 8 characters.', password: 'Password', confirmPw: 'Repeat the password', pwMismatch: 'The passwords don’t match.', start: 'Get started',
+    login: 'Sign in to the panel', enter: 'Sign in', wrongPw: 'Wrong password.', tooMany: 'Too many attempts. Wait a minute.', shortPw: 'Use at least 8 characters.',
+    steps: ['Business', 'AI', 'Knowledge', 'WhatsApp', 'Done'],
+    next: 'Continue', back: 'Back', save: 'Save', saved: 'Saved!', saving: 'Saving…',
+    s1: 'Tell us about your business', s1Sub: 'The assistant uses this to introduce itself and answer the right way.',
+    business: 'Business name', businessPh: 'Leo’s Barbershop', assistant: 'Assistant name', kind: 'Kind of business',
+    kinds: { beauty: ['Barbershop or salon', 'services by appointment'], food: ['Restaurant or delivery', 'menu, delivery and payment'], store: ['Store', 'products, shipping and returns'], health: ['Clinic or practice', 'appointments and insurance'], other: ['Something else', 'starts from a simple template'] },
+    timezone: 'Time zone', owner: 'Your WhatsApp', ownerHint: 'Digits with country code (e.g. 15551234567). You get an alert when a customer asks for a human. Optional.',
+    s2: 'Which AI answers?', s2Sub: 'You can change it later, anytime.',
+    providers: { chatgpt: ['ChatGPT', 'sign in with your account, no API key', 'recommended'], anthropic: ['Claude', 'Anthropic, with an API key'], openai: ['OpenAI', 'with an API key'], openrouter: ['OpenRouter', 'hundreds of models, one key'], ollama: ['Ollama', 'runs on your computer, free'] },
+    chatgptLogin: 'Sign in with ChatGPT', chatgptSteps: 'Open the link, sign in and type this code:', openLink: 'Open auth.openai.com', waiting: 'Waiting for your approval…', connectedAs: 'Connected as', plan: 'plan', disconnect: 'Disconnect',
+    chatgptNote: 'The ChatGPT login is unofficial (the same access as Codex). OpenAI may change it without notice. For professional use, prefer an API key.',
+    chatgptDevice: 'If you get an error, turn on "Device code authorization for Codex" at chatgpt.com → Settings → Security.',
+    apiKey: 'API key', keyStored: 'Key saved. Paste another one only to replace it.', keyWhere: 'Create a key at', model: 'Model', modelAuto: 'Automatic (your account’s first)', baseURL: 'Server address',
+    test: 'Test the AI', testing: 'Testing…', testOk: 'It works! The AI said:', testFail: 'It didn’t work:',
+    audio: 'Understand voice notes', audioHint: 'With a free Groq key (console.groq.com), the assistant understands voice notes. Without it, it asks customers to type.', groqKey: 'Groq key (optional)', groqStored: 'Groq key saved.',
+    s3: 'What the assistant needs to know', s3Sub: 'It only answers from this text: hours, prices, address, policies. Replace what’s in [brackets].',
+    knowledge: 'Knowledge', personaL: 'Tone of voice', personaHint: 'How the assistant introduces itself and sounds.', rules: 'Rules', rulesHint: 'One per line. It follows them even if a customer insists.',
+    s4: 'Connect WhatsApp', s4Sub: 'On the business phone: WhatsApp → Settings → Linked devices → Link a device. Point it at the code.',
+    connecting: 'Connecting…', qrHint: 'The code changes every few seconds. It refreshes by itself.', waOpen: 'WhatsApp connected!', waClosed: 'The connection dropped. Trying again…', waOff: 'Off', waLoggedOut: 'WhatsApp was unlinked on the phone.', reconnect: 'Connect again', unlink: 'Unlink this WhatsApp', unlinkAsk: 'Unlink this WhatsApp? You’ll need to scan the QR again.', skip: 'Do it later',
+    s5: 'All set!', s5Sub: 'Turn the assistant on and message the connected number from ANOTHER phone to try it.',
+    turnOn: 'Turn the assistant on', fixFirst: 'Before turning it on:', needAi: 'set up the AI', needWa: 'connect WhatsApp',
+    tabs: ['Overview', 'Assistant', 'AI', 'WhatsApp', 'Account'],
+    botOn: 'Assistant on', botOff: 'Assistant off', botOffHint: 'Off: messages arrive, but nobody answers.',
+    msgsIn: 'messages received', msgsOut: 'replies sent', sinceStart: 'since the server started',
+    recent: 'Latest messages', recentEmpty: 'No messages yet. Send a "hi" from another phone.', handoff: 'asked for a human',
+    aiReady: 'AI set up', aiNot: 'AI not set up', errs: { chatgpt_login: 'Sign in with your ChatGPT account.', no_key: 'The API key is missing.', no_model: 'Pick the model.', no_ai: 'Set up the AI.' },
+    handoffTitle: 'Hand over to a human', handoffKw: 'Words that call a human', handoffKwHint: 'One per line. When a customer writes one, the assistant stops and alerts you.', handoffMsg: 'Message when calling a human',
+    images: 'Read photos customers send',
+    account: 'Panel password', currentPw: 'Current password', newPw: 'New password', changePw: 'Change password', pwChanged: 'Password changed.', logout: 'Sign out', dataDir: 'Data folder', version: 'Version',
+    lang: 'Language of the assistant and the panel', proHint: 'Need a team inbox, several numbers, campaigns and flows?', proLink: 'See OpenBear Pro',
+    err: 'Something went wrong. Try again.', offline: 'Can’t reach the OpenBear server.'
+  }
+};
+W.es = W.en;
+
+/* ---------- state ---------- */
+let lang = (navigator.language || 'pt').toLowerCase().startsWith('pt') ? 'pt' : 'en';
+const t = () => W[lang] || W.en;
+const S = { view: 'loading', step: 0, tab: 0, settings: null, status: null, keyDraft: '', groqDraft: '', test: null, busy: '', error: '' };
+const app = document.getElementById('app');
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+async function api(method, path, body) {
+  let res;
+  try {
+    res = await fetch(path, { method, headers: body ? { 'content-type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined, credentials: 'same-origin' });
+  } catch { throw new Error(t().offline); }
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401 && data.error === 'login') { S.view = 'login'; render(); throw new Error('login'); }
+  if (!res.ok) throw Object.assign(new Error(data.error || t().err), { code: data.error });
+  return data;
+}
+
+function toast(msg) {
+  const el = document.createElement('div');
+  el.className = 'toast'; el.textContent = msg;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 2200);
+}
+
+/* ---------- the bear ---------- */
+const BEAR = ['.###........###.', '#MM##########MM#', '##M##########M##', '.##############.', '.##############.', '.###EE####EE###.', '.###EE####EE###.', '.#####MMMM#####.', '.####MMDDMM####.', '.####MMMMMM####.', '..############..', '...##########...'];
+function bear(size = 56, happy = false) {
+  const color = { '#': '#6D4AFF', M: '#C4B5FD', E: '#16121F', D: '#16121F' };
+  let r = '';
+  BEAR.forEach((row, y) => {
+    const line = happy && y === 6 ? '.##E##E##E##E##.' : happy && y === 5 ? row : row;
+    [...line].forEach((c, x) => { if (c !== '.') r += `<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="${color[c]}"/>`; });
+  });
+  return `<svg class="bear" width="${size}" height="${size * 0.75}" viewBox="0 0 16 12" shape-rendering="crispEdges" aria-hidden="true">${r}</svg>`;
+}
+
+/* ---------- small pieces ---------- */
+const field = (label, input, hint = '') => `<label class="field">${esc(label)}${hint ? `<span class="hint">${hint}</span>` : ''}${input}</label>`;
+const langPicker = () => `<div class="lang">${['pt', 'en', 'es'].map(l => `<button data-lang="${l}" class="${(S.settings?.lang || lang) === l || (!S.settings && lang === l) ? 'on' : ''}">${l === 'pt' ? 'Português' : l === 'en' ? 'English' : 'Español'}</button>`).join('')}</div>`;
+const waPill = st => {
+  const w = t();
+  const s = st?.whatsapp?.state;
+  if (s === 'open') return `<span class="pill ok"><span class="dot"></span>${w.waOpen.replace('!', '')}</span>`;
+  if (s === 'qr') return `<span class="pill warn"><span class="dot"></span>QR</span>`;
+  if (s === 'connecting' || s === 'reconnecting') return `<span class="pill warn"><span class="dot"></span>${w.connecting}</span>`;
+  if (s === 'logged_out') return `<span class="pill bad"><span class="dot"></span>${w.waLoggedOut}</span>`;
+  return `<span class="pill bad"><span class="dot"></span>${w.waOff}</span>`;
+};
+const aiPill = st => st?.ai?.ready ? `<span class="pill ok"><span class="dot"></span>${t().aiReady}</span>` : `<span class="pill bad"><span class="dot"></span>${t().aiNot}</span>`;
+
+/* ---------- screens ---------- */
+function viewFirst() {
+  const w = t();
+  return `<div class="center"><div class="card stack" style="max-width:460px;width:100%">
+    <div class="row" style="justify-content:space-between">${bear(64)}${langPicker()}</div>
+    <h1>${w.welcome}</h1><p class="mute">${w.welcomeSub}</p>
+    <form id="first" class="stack">
+      ${field(w.createPw, `<input type="password" name="pw" autocomplete="new-password" required minlength="8">`, w.createPwHint)}
+      ${field(w.confirmPw, `<input type="password" name="pw2" autocomplete="new-password" required>`)}
+      ${S.error ? `<div class="notice bad">${esc(S.error)}</div>` : ''}
+      <button class="btn primary" ${S.busy ? 'disabled' : ''}>${S.busy ? '<span class="spin"></span>' : ''}${w.start}</button>
+    </form></div></div>`;
+}
+
+function viewLogin() {
+  const w = t();
+  return `<div class="center"><div class="card stack" style="max-width:400px;width:100%">
+    <div class="brand">${bear(48)}<b>OpenBear</b></div>
+    <h2>${w.login}</h2>
+    <form id="login" class="stack">
+      ${field(w.password, `<input type="password" name="pw" autocomplete="current-password" required autofocus>`)}
+      ${S.error ? `<div class="notice bad">${esc(S.error)}</div>` : ''}
+      <button class="btn primary" ${S.busy ? 'disabled' : ''}>${w.enter}</button>
+    </form></div></div>`;
+}
+
+function aiForm() {
+  const w = t();
+  const s = S.settings, st = S.status;
+  const p = s.provider;
+  const urls = { anthropic: 'console.anthropic.com', openai: 'platform.openai.com/api-keys', openrouter: 'openrouter.ai/keys' };
+  let body = '';
+  if (p === 'chatgpt') {
+    const login = st?.ai?.login, me = st?.ai?.chatgpt;
+    if (me) {
+      body = `<div class="notice ok">✓ ${w.connectedAs} <b>${esc(me.email || '')}</b>${me.plan ? ` · ${w.plan} ${esc(me.plan)}` : ''} <button class="btn small" data-act="chatgpt-logout" style="margin-left:8px">${w.disconnect}</button></div>
+        ${field(w.model, `<select name="model" data-set="model"><option value="">${w.modelAuto}</option>${(S.models || []).map(m => `<option value="${esc(m.id)}" ${s.model === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select>`)}`;
+    } else if (login && login.state === 'waiting') {
+      body = `<div class="stack"><p>${w.chatgptSteps}</p><div class="code">${esc(login.userCode)}</div>
+        <div class="row"><a class="btn primary" href="${esc(login.url)}" target="_blank" rel="noopener">${w.openLink} ↗</a><span class="row mute small"><span class="spin dark"></span>${w.waiting}</span></div></div>`;
+    } else {
+      body = `<div class="row"><button class="btn primary" data-act="chatgpt-login" ${S.busy ? 'disabled' : ''}>${S.busy === 'chatgpt' ? '<span class="spin"></span>' : ''}${w.chatgptLogin}</button></div>
+        ${login && login.state === 'error' ? `<div class="notice bad">${esc(login.error)}<br><span class="small">${w.chatgptDevice}</span></div>` : ''}`;
+    }
+    body += `<p class="small mute">${w.chatgptNote}</p>`;
+  } else {
+    const ph = { anthropic: 'claude-haiku-5-5', openai: 'gpt-5-mini', openrouter: 'openai/gpt-5-mini', ollama: 'llama3.1' }[p];
+    body = `${p !== 'ollama' ? field(w.apiKey, `<input type="password" data-draft="key" value="${esc(S.keyDraft)}" placeholder="${st?.ai?.hasKey ? '••••••••••••' : 'sk-…'}" autocomplete="off">`, st?.ai?.hasKey ? w.keyStored : `${w.keyWhere} <a href="https://${urls[p]}" target="_blank" rel="noopener">${urls[p]}</a>`) : ''}
+      ${field(w.model, `<input data-set="model" value="${esc(s.model)}" placeholder="${ph}">`)}
+      ${p === 'ollama' || p === 'openrouter' ? field(w.baseURL, `<input data-set="baseURL" value="${esc(s.baseURL)}">`) : ''}`;
+  }
+  const test = S.test ? (S.test.ok ? `<div class="notice ok">${w.testOk} “${esc(S.test.text)}”</div>` : `<div class="notice bad">${w.testFail} ${esc(w.errs[S.test.error] || S.test.error)}</div>`) : '';
+  return `<div class="choices">${Object.entries(w.providers).map(([k, [n, d, tag]]) => `<button class="choice ${p === k ? 'on' : ''}" data-provider="${k}">${tag ? `<span class="tag">${tag}</span>` : ''}<b>${n}</b><span>${d}</span></button>`).join('')}</div>
+    <div class="stack">${body}</div>
+    <div class="row"><button class="btn" data-act="test-ai" ${S.busy ? 'disabled' : ''}>${S.busy === 'test' ? `<span class="spin dark"></span>${w.testing}` : w.test}</button>${st?.ai?.ready ? aiPill(st) : ''}</div>${test}
+    <div class="card stack" style="background:#FBFAF8">
+      <h2 style="font-size:16px">🎤 ${w.audio}</h2><p class="small mute">${w.audioHint}</p>
+      ${p === 'openai' ? '' : field(w.groqKey, `<input type="password" data-draft="groq" value="${esc(S.groqDraft)}" placeholder="${st?.audio?.hasGroq ? '••••••••••••' : 'gsk_…'}" autocomplete="off">`, st?.audio?.hasGroq ? w.groqStored : '')}
+    </div>`;
+}
+
+function businessForm() {
+  const w = t(), s = S.settings;
+  return `<div class="grid2">${field(w.business, `<input data-set="business" value="${esc(s.business)}" placeholder="${esc(w.businessPh)}">`)}${field(w.assistant, `<input data-set="name" value="${esc(s.name)}">`)}</div>
+    ${field(w.kind, `<div class="choices">${Object.entries(w.kinds).map(([k, [n, d]]) => `<button type="button" class="choice ${s.kind === k ? 'on' : ''}" data-kind="${k}"><b>${n}</b><span>${d}</span></button>`).join('')}</div>`)}
+    <div class="grid2">${field(w.timezone, `<input data-set="timezone" value="${esc(s.timezone)}">`)}${field(w.owner, `<input data-set="owners" inputmode="numeric" value="${esc((s.owners || []).join(', '))}" placeholder="5511999999999">`, w.ownerHint)}</div>`;
+}
+
+function knowledgeForm() {
+  const w = t(), s = S.settings;
+  return `${field(w.knowledge, `<textarea class="big" data-set="knowledge">${esc(s.knowledge)}</textarea>`)}
+    ${field(w.personaL, `<textarea data-set="persona" style="min-height:90px">${esc(s.persona)}</textarea>`, w.personaHint)}
+    ${field(w.rules, `<textarea data-set="rules" style="min-height:90px">${esc((s.rules || []).join('\n'))}</textarea>`, w.rulesHint)}`;
+}
+
+function waPanel() {
+  const w = t(), st = S.status, wa = st?.whatsapp || {};
+  let inner;
+  if (wa.state === 'open') inner = `<div class="notice ok" style="font-size:16px">✓ ${w.waOpen}</div>`;
+  else if (wa.state === 'qr' && wa.qr) inner = `<div class="row" style="align-items:flex-start;gap:24px"><div class="qr">${wa.qr}</div><div class="stack" style="max-width:340px"><p>${w.s4Sub}</p><p class="small mute">${w.qrHint}</p></div></div>`;
+  else if (wa.state === 'off') inner = `<button class="btn primary" data-act="wa-connect">${w.reconnect}</button>`;
+  else if (wa.state === 'logged_out') inner = `<div class="notice warn">${w.waLoggedOut}</div><button class="btn primary" data-act="wa-unlink-now">${w.reconnect}</button>`;
+  else inner = `<div class="row mute"><span class="spin dark"></span>${wa.state === 'reconnecting' || wa.state === 'closed' ? w.waClosed : w.connecting}</div>${wa.reason ? `<p class="small mute mono">${esc(wa.reason)}</p>` : ''}`;
+  return `<div class="stack">${inner}</div>`;
+}
+
+function viewSetup() {
+  const w = t();
+  const i = S.step;
+  const titles = [[w.s1, w.s1Sub], [w.s2, w.s2Sub], [w.s3, w.s3Sub], [w.s4, ''], [w.s5, w.s5Sub]];
+  const st = S.status;
+  let body = [businessForm, aiForm, knowledgeForm, waPanel, () => {
+    const missing = [!st?.ai?.ready && w.needAi, st?.whatsapp?.state !== 'open' && w.needWa].filter(Boolean);
+    return `<div class="row">${aiPill(st)}${waPill(st)}</div>${missing.length ? `<div class="notice warn">${w.fixFirst} ${missing.join(', ')}.</div>` : ''}`;
+  }][i]();
+  const canNext = i !== 0 || (S.settings.business || '').trim();
+  return `<div class="wrap"><div class="row" style="justify-content:space-between;margin-bottom:22px"><div class="brand">${bear(44)}<b>OpenBear</b></div>${langPicker()}</div>
+    <div class="steps" style="margin-bottom:18px">${w.steps.map((n, k) => `<span class="step ${k === i ? 'on' : k < i ? 'done' : ''}"><i>${k < i ? '✓' : k + 1}</i>${n}</span>`).join('')}</div>
+    <div class="card stack">
+      <h1>${titles[i][0]}</h1>${titles[i][1] ? `<p class="mute">${titles[i][1]}</p>` : ''}
+      ${body}
+      <div class="row" style="justify-content:space-between;margin-top:6px">
+        ${i > 0 ? `<button class="btn" data-act="back">← ${w.back}</button>` : '<span></span>'}
+        ${i < 4 ? `<div class="row">${i === 3 && st?.whatsapp?.state !== 'open' ? `<button class="btn" data-act="next">${w.skip}</button>` : ''}<button class="btn primary" data-act="next" ${canNext ? '' : 'disabled'}>${S.busy === 'save' ? '<span class="spin"></span>' : ''}${w.next} →</button></div>`
+          : `<button class="btn primary" data-act="finish">🐻 ${w.turnOn}</button>`}
+      </div>
+    </div></div>`;
+}
+
+function viewDash() {
+  const w = t(), s = S.settings, st = S.status;
+  const tabs = w.tabs.map((n, k) => `<button class="tab ${S.tab === k ? 'on' : ''}" data-tab="${k}">${n}</button>`).join('');
+  const save = `<div class="row"><button class="btn primary" data-act="save">${S.busy === 'save' ? `<span class="spin"></span>${w.saving}` : w.save}</button></div>`;
+  let body = '';
+  if (S.tab === 0) {
+    body = `<div class="grid2">
+      <div class="card stack"><div class="row" style="justify-content:space-between"><h2>WhatsApp</h2>${waPill(st)}</div>${st?.whatsapp?.state === 'open' ? '' : waPanel()}</div>
+      <div class="card stack"><div class="row" style="justify-content:space-between"><h2>IA</h2>${aiPill(st)}</div><p class="mute">${esc(w.providers[s.provider][0])}${s.model ? ` · ${esc(s.model)}` : ''}</p>${st?.ai?.error ? `<p class="small" style="color:var(--bad)">${esc(w.errs[st.ai.error] || st.ai.error)}</p>` : ''}<p class="small mute">🎤 ${st?.audio?.transcribes ? '✓' : '—'} ${w.audio}</p></div>
+      <div class="card row" style="gap:28px"><div class="stat"><b>${st?.counts?.in ?? 0}</b><span class="small mute">${w.msgsIn}</span></div><div class="stat"><b>${st?.counts?.out ?? 0}</b><span class="small mute">${w.msgsOut}</span></div><span class="small mute" style="flex-basis:100%">${w.sinceStart}</span></div>
+    </div>
+    <div class="card stack" style="margin-top:16px"><h2>${w.recent}</h2>${(st?.activity || []).length ? `<ul class="activity">${st.activity.map(a => `<li><span class="who">${a.dir === 'in' ? '←' : a.dir === 'out' ? '→' : '🙋'} ${esc(a.contact)}</span><span class="txt">${a.dir === 'handoff' ? `${w.handoff}: ` : ''}${esc(a.text)}</span><span class="small mute" style="margin-left:auto;flex:none">${new Date(a.at).toLocaleTimeString(lang === 'pt' ? 'pt-BR' : 'en-US', { hour: '2-digit', minute: '2-digit' })}</span></li>`).join('')}</ul>` : `<p class="mute">${w.recentEmpty}</p>`}</div>
+    <p class="small mute" style="margin-top:16px">${w.proHint} <a href="https://openbear.dev" target="_blank" rel="noopener">${w.proLink} →</a></p>`;
+  } else if (S.tab === 1) {
+    body = `<div class="card stack">${businessForm()}</div><div class="card stack" style="margin-top:16px">${knowledgeForm()}
+      <label class="row" style="font-weight:600"><input type="checkbox" data-check="images" ${s.images ? 'checked' : ''}> ${w.images}</label></div>
+      <div class="card stack" style="margin-top:16px"><h2>${w.handoffTitle}</h2>${field(w.handoffKw, `<textarea data-set="handoffKeywords" style="min-height:80px">${esc((s.handoffKeywords || []).join('\n'))}</textarea>`, w.handoffKwHint)}${field(w.handoffMsg, `<input data-set="handoffMessage" value="${esc(s.handoffMessage)}">`)}</div>
+      <div style="margin-top:16px">${save}</div>`;
+  } else if (S.tab === 2) {
+    body = `<div class="card stack">${aiForm()}${save}</div>`;
+  } else if (S.tab === 3) {
+    body = `<div class="card stack"><div class="row" style="justify-content:space-between"><h2>WhatsApp</h2>${waPill(st)}</div>${waPanel()}
+      ${st?.whatsapp?.state === 'open' ? `<div><button class="btn danger" data-act="wa-unlink">${w.unlink}</button></div>` : ''}</div>`;
+  } else {
+    body = `<div class="card stack"><h2>${w.lang}</h2>${langPicker()}</div>
+      <div class="card stack" style="margin-top:16px"><h2>${w.account}</h2>
+      <form id="pw" class="stack" style="max-width:380px">${field(w.currentPw, '<input type="password" name="cur" autocomplete="current-password" required>')}${field(w.newPw, '<input type="password" name="next" autocomplete="new-password" required minlength="8">')}<button class="btn">${w.changePw}</button></form></div>
+      <div class="card stack" style="margin-top:16px"><p class="small mute">${w.dataDir}: <span class="mono">${esc(st?.dataDir)}</span> · ${w.version} ${esc(st?.version)}</p><div><button class="btn" data-act="logout">${w.logout}</button></div></div>`;
+  }
+  const on = s.botOn && s.setupDone;
+  return `<div class="wrap">
+    <div class="row" style="justify-content:space-between">
+      <div class="brand">${bear(48, on && st?.whatsapp?.state === 'open')}<div><b>${esc(s.business || 'OpenBear')}</b><p class="small mute">${esc(s.name)} · OpenBear</p></div></div>
+      <div class="row"><span class="small" style="font-weight:600">${on ? w.botOn : w.botOff}</span><button class="switch ${on ? 'on' : ''}" data-act="bot" aria-label="${on ? w.botOn : w.botOff}"></button></div>
+    </div>
+    ${!on ? `<div class="notice warn" style="margin-top:14px">${w.botOffHint}</div>` : ''}
+    <div class="tabs">${tabs}</div>${body}
+    <p class="footer">OpenBear ${esc(st?.version || '')} · <a href="https://github.com/ferronatin/openbear" target="_blank" rel="noopener">GitHub</a></p></div>`;
+}
+
+function render() {
+  const keep = document.activeElement && document.activeElement.dataset && (document.activeElement.dataset.set || document.activeElement.dataset.draft);
+  const pos = keep ? [document.activeElement.selectionStart, document.activeElement.selectionEnd] : null;
+  app.innerHTML = S.view === 'first' ? viewFirst() : S.view === 'login' ? viewLogin() : S.view === 'setup' ? viewSetup() : S.view === 'dash' ? viewDash() : '<div class="center"><div class="spin dark"></div></div>';
+  if (keep) {
+    const el = app.querySelector(`[data-set="${keep}"],[data-draft="${keep}"]`);
+    if (el) { el.focus(); try { el.setSelectionRange(pos[0], pos[1]); } catch {} }
+  }
+}
+
+/* ---------- data ---------- */
+let dirty = {};
+function setField(k, v) {
+  if (k === 'owners') v = v.split(/[,\s]+/).filter(Boolean);
+  if (k === 'rules' || k === 'handoffKeywords') v = v.split('\n');
+  S.settings[k] = v;
+  dirty[k] = v;
+}
+
+async function saveAll() {
+  const body = { ...dirty };
+  if (body.rules) body.rules = body.rules.map(x => x.trim()).filter(Boolean);
+  if (body.handoffKeywords) body.handoffKeywords = body.handoffKeywords.map(x => x.trim()).filter(Boolean);
+  if (Object.keys(body).length) await api('PUT', '/api/settings', body);
+  dirty = {};
+  const secrets = {};
+  if (S.keyDraft.trim()) secrets.apiKey = S.keyDraft.trim();
+  if (S.groqDraft.trim()) secrets.groqKey = S.groqDraft.trim();
+  if (Object.keys(secrets).length) { await api('PUT', '/api/secrets', secrets); S.keyDraft = ''; S.groqDraft = ''; }
+  await loadAll();
+}
+
+async function loadAll() {
+  const [settings, status] = await Promise.all([api('GET', '/api/settings'), api('GET', '/api/status')]);
+  S.settings = { ...settings, ...dirty };
+  S.status = status;
+  lang = settings.lang === 'pt' ? 'pt' : settings.lang === 'es' ? 'es' : 'en';
+  document.documentElement.lang = lang === 'pt' ? 'pt-BR' : lang;
+  if (settings.provider === 'chatgpt' && status.ai.chatgpt && !S.models) S.models = await api('GET', '/api/ai/chatgpt/models').catch(() => []);
+}
+
+/* Status refresh: QR codes, connection, ChatGPT login, messages. */
+let poll = null;
+function startPolling() {
+  clearInterval(poll);
+  poll = setInterval(async () => {
+    if (S.view !== 'setup' && S.view !== 'dash') return;
+    try {
+      const before = JSON.stringify([S.status?.whatsapp?.state, S.status?.whatsapp?.qr, S.status?.ai, S.status?.counts, S.status?.activity?.[0]?.at]);
+      S.status = await api('GET', '/api/status');
+      const after = JSON.stringify([S.status.whatsapp.state, S.status.whatsapp.qr, S.status.ai, S.status.counts, S.status.activity?.[0]?.at]);
+      if (S.settings.provider === 'chatgpt' && S.status.ai.chatgpt && !S.models) S.models = await api('GET', '/api/ai/chatgpt/models').catch(() => []);
+      const typing = document.activeElement && (document.activeElement.tagName === 'TEXTAREA' || document.activeElement.tagName === 'INPUT');
+      if (before !== after && !typing) render();
+    } catch {}
+  }, 2000);
+}
+
+async function boot() {
+  try {
+    const s = await api('GET', '/api/state');
+    if (s.lang) lang = s.lang === 'pt' ? 'pt' : 'en';
+    if (!s.hasPassword) { S.view = 'first'; return render(); }
+    if (!s.authed) { S.view = 'login'; return render(); }
+    await loadAll();
+    S.view = S.settings.setupDone ? 'dash' : 'setup';
+    if (S.view === 'setup') S.step = S.settings.business ? 1 : 0;
+    render();
+    startPolling();
+  } catch (e) {
+    if (e.message !== 'login') app.innerHTML = `<div class="center"><div class="notice bad">${esc(e.message)}</div></div>`;
+  }
+}
+
+/* ---------- events ---------- */
+app.addEventListener('input', e => {
+  const el = e.target;
+  if (el.dataset.set) setField(el.dataset.set, el.value);
+  if (el.dataset.draft === 'key') S.keyDraft = el.value;
+  if (el.dataset.draft === 'groq') S.groqDraft = el.value;
+  if (el.dataset.set === 'business' && S.view === 'setup') {
+    const next = app.querySelector('[data-act="next"].primary');
+    if (next) next.disabled = !el.value.trim();
+  }
+});
+app.addEventListener('change', async e => {
+  const el = e.target;
+  if (el.dataset.check) { setField(el.dataset.check, el.checked); }
+  if (el.tagName === 'SELECT' && el.dataset.set === 'model') { await saveAll().catch(err => toast(err.message)); render(); }
+});
+
+app.addEventListener('submit', async e => {
+  e.preventDefault();
+  const f = e.target, w = t();
+  const v = Object.fromEntries(new FormData(f));
+  S.error = '';
+  try {
+    if (f.id === 'first') {
+      if (v.pw !== v.pw2) { S.error = w.pwMismatch; return render(); }
+      S.busy = 'pw'; render();
+      await api('POST', '/api/password/first', { password: v.pw, lang });
+      S.busy = '';
+      await boot();
+    } else if (f.id === 'login') {
+      S.busy = 'pw'; render();
+      await api('POST', '/api/login', { password: v.pw });
+      S.busy = '';
+      await boot();
+    } else if (f.id === 'pw') {
+      await api('PUT', '/api/password', { current: v.cur, next: v.next });
+      f.reset(); toast(w.pwChanged);
+    }
+  } catch (err) {
+    S.busy = '';
+    S.error = err.code === 'wrong_password' ? w.wrongPw : err.code === 'too_many_attempts' ? w.tooMany : err.code === 'short_password' ? w.shortPw : err.message;
+    if (f.id === 'pw') toast(S.error); else render();
+  }
+});
+
+app.addEventListener('click', async e => {
+  const el = e.target.closest('button, a');
+  if (!el) return;
+  const w = t();
+  if (el.dataset.lang) {
+    lang = el.dataset.lang === 'pt' ? 'pt' : el.dataset.lang;
+    if (S.settings) { setField('lang', el.dataset.lang); await saveAll().catch(() => {}); }
+    return render();
+  }
+  if (el.dataset.tab) { S.tab = Number(el.dataset.tab); S.test = null; return render(); }
+  if (el.dataset.kind) { setField('kind', el.dataset.kind); return render(); }
+  if (el.dataset.provider) {
+    if (S.settings.provider !== el.dataset.provider) { setField('provider', el.dataset.provider); setField('model', ''); setField('baseURL', ''); S.test = null; S.keyDraft = ''; }
+    await saveAll().catch(err => toast(err.message));
+    return render();
+  }
+  const act = el.dataset.act;
+  if (!act) return;
+  try {
+    if (act === 'next' || act === 'back') {
+      S.busy = 'save'; render();
+      await saveAll();
+      S.busy = '';
+      S.step = Math.max(0, Math.min(4, S.step + (act === 'next' ? 1 : -1)));
+      S.test = null;
+      if (S.step === 3 && S.status.whatsapp.state === 'off') await api('POST', '/api/whatsapp/connect');
+      render();
+      window.scrollTo(0, 0);
+    } else if (act === 'save') {
+      S.busy = 'save'; render();
+      await saveAll();
+      S.busy = ''; render(); toast(w.saved);
+    } else if (act === 'finish') {
+      await saveAll();
+      await api('POST', '/api/setup/done');
+      await api('PUT', '/api/settings', { botOn: true });
+      await loadAll();
+      S.view = 'dash'; S.tab = 0; render();
+    } else if (act === 'bot') {
+      const on = !(S.settings.botOn && S.settings.setupDone);
+      if (!S.settings.setupDone) await api('POST', '/api/setup/done');
+      await api('PUT', '/api/settings', { botOn: on });
+      await loadAll(); render();
+    } else if (act === 'chatgpt-login') {
+      S.busy = 'chatgpt'; render();
+      await saveAll();
+      await api('POST', '/api/ai/chatgpt/login');
+      S.status = await api('GET', '/api/status');
+      S.busy = ''; render();
+    } else if (act === 'chatgpt-logout') {
+      await api('POST', '/api/ai/chatgpt/logout');
+      S.models = null; await loadAll(); render();
+    } else if (act === 'test-ai') {
+      S.busy = 'test'; S.test = null; render();
+      await saveAll();
+      S.test = await api('POST', '/api/ai/test');
+      S.busy = ''; await loadAll(); render();
+    } else if (act === 'wa-connect') {
+      await api('POST', '/api/whatsapp/connect');
+      S.status = await api('GET', '/api/status'); render();
+    } else if (act === 'wa-unlink' || act === 'wa-unlink-now') {
+      if (act === 'wa-unlink' && !confirm(w.unlinkAsk)) return;
+      await api('POST', '/api/whatsapp/logout');
+      S.status = await api('GET', '/api/status'); render();
+    } else if (act === 'logout') {
+      await api('POST', '/api/logout');
+      S.view = 'login'; render();
+    }
+  } catch (err) {
+    S.busy = '';
+    if (err.message !== 'login') toast(err.message);
+    render();
+  }
+});
+
+boot();
+})();
+</script>
+</body>
+</html>

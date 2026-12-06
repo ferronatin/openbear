@@ -1,28 +1,13 @@
-import { mkdtemp, readFile } from 'node:fs/promises';
+import { mkdtemp, readdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { describe, expect, it } from 'vitest';
 import { strip } from './ansi.js';
-import { packageManager, writeProject } from './install.js';
+import { install, packageManager, portFree } from './install.js';
 import { BEAR, bear } from './mascot.js';
 import { BACK, select, text, type IO } from './prompts.js';
-import { renderConfig, renderEnv, renderKnowledge, type Answers } from './templates.js';
-
-const answers = (over: Partial<Answers> = {}): Answers => ({
-  dir: '',
-  lang: 'pt',
-  business: 'Barbearia do Léo',
-  name: 'Bia',
-  kind: 'beauty',
-  timezone: 'America/Sao_Paulo',
-  provider: 'chatgpt',
-  model: '',
-  apiKey: '',
-  owner: '5511999990000',
-  groqKey: '',
-  ...over
-});
+import { composeFile, nodePackage } from './templates.js';
 
 /** A fake terminal: keys go in, the drawn screens come out. */
 function fakeTTY() {
@@ -35,28 +20,18 @@ function fakeTTY() {
 }
 const tick = () => new Promise(r => setTimeout(r, 30));
 
-describe('templates', () => {
-  it('writes a Portuguese ChatGPT project for a barbershop', async () => {
+describe('install files', () => {
+  it('writes docker-compose.yml and the Node package without starting anything', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'create-openbear-'));
-    const files = await writeProject(answers({ dir }), '0.2.0');
-    expect(files.sort()).toEqual(['.env', 'knowledge.md', 'openbear.config.ts', 'package.json']);
-    const config = await readFile(join(dir, 'openbear.config.ts'), 'utf8');
-    expect(config).toContain(`model: { provider: "chatgpt" }`);
-    expect(config).toContain('atendente virtual de Barbearia do Léo');
-    expect(config).toContain('owners: ["5511999990000"]');
-    expect(config).toContain('language: "pt-BR"');
-    expect(await readFile(join(dir, 'knowledge.md'), 'utf8')).toContain('Corte + barba');
-    expect(JSON.parse(await readFile(join(dir, 'package.json'), 'utf8'))).toMatchObject({ name: 'barbearia-do-leo', dependencies: { '@openbear/cli': '^0.2.0' } });
-  });
-
-  it('keeps API keys in .env only, and fits other providers and languages', () => {
-    const a = answers({ provider: 'openrouter', model: 'openai/gpt-x', apiKey: 'sk-or-123', groqKey: 'gsk_1', lang: 'es', kind: 'food' });
-    const config = renderConfig(a);
-    expect(config).toContain('baseURL: "https://openrouter.ai/api/v1"');
-    expect(config).not.toContain('sk-or-123');
-    expect(config).toContain('Eres Bia');
-    expect(renderEnv(a)).toBe('# Secrets: never commit this file.\nOPENBEAR_API_KEY=sk-or-123\nGROQ_API_KEY=gsk_1\n');
-    expect(renderKnowledge(a)).toContain('## Menu');
+    await install({ dir: join(dir, 'docker'), yes: true, dryRun: true, port: 3999, version: '0.2.0', cliVersion: '0.2.1' });
+    const compose = composeFile(3999, 'America/Sao_Paulo');
+    expect(compose).toContain('"3999:3000"');
+    expect(compose).toContain('ghcr.io/ferronatin/openbear:latest');
+    expect(compose).toContain('openbear_data:/data');
+    expect(JSON.parse(nodePackage('0.2.1', 4000))).toEqual({ name: 'openbear', private: true, type: 'module', scripts: { start: 'openbear serve --port 4000 --data ./data' }, dependencies: { '@openbear/cli': '^0.2.1' } });
+    const files = await readdir(join(dir, 'docker'));
+    expect(files.some(f => f === 'docker-compose.yml' || f === 'package.json')).toBe(true);
+    expect(await portFree(3999)).toBe(true);
   });
 });
 

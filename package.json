@@ -16,7 +16,7 @@
     "node": ">=20"
   },
   "scripts": {
-    "build": "tsc -b packages/core packages/provider-chatgpt packages/channel-berry packages/cli packages/create-openbear",
+    "build": "node packages/cli/scripts/embed-panel.mjs && tsc -b packages/core packages/provider-chatgpt packages/channel-berry packages/cli packages/create-openbear",
     "clean": "tsc -b --clean packages/core packages/provider-chatgpt packages/channel-berry packages/cli packages/create-openbear",
     "test": "vitest run",
     "typecheck": "tsc -b packages/core packages/provider-chatgpt packages/channel-berry packages/cli packages/create-openbear --noEmit",

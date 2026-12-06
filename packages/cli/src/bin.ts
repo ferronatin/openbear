@@ -13,7 +13,9 @@ const VERSION: string = createRequire(import.meta.url)('../package.json').versio
 const HELP = `\x1b[35m🐻 OpenBear ${VERSION}\x1b[0m — open source AI agent for WhatsApp
 
 Usage:
-  openbear init [dir]      Create a new agent, step by step (same as: npm create openbear@latest)
+  openbear                 Start the panel (same as: openbear serve) and set everything up in the browser
+  openbear serve           Panel on http://localhost:3000 · --port <n> · --data <folder>
+  openbear init [dir]      Install OpenBear step by step (Docker or Node), then open the panel
   openbear chat            Talk to your agent in the terminal (nothing is sent to WhatsApp)
   openbear start           Connect to WhatsApp and start answering
   openbear login           Use your ChatGPT account instead of an API key (unofficial)
@@ -28,10 +30,12 @@ Options:
 `;
 
 function parseArgs(argv: string[]) {
-  const args = { cmd: argv[0], rest: [] as string[], config: undefined as string | undefined, debug: false };
+  const args = { cmd: argv[0], rest: [] as string[], config: undefined as string | undefined, debug: false, port: undefined as number | undefined, data: undefined as string | undefined };
   for (let i = 1; i < argv.length; i++) {
     const a = argv[i];
     if (a === '-c' || a === '--config') args.config = argv[++i];
+    else if (a === '-p' || a === '--port') args.port = Number(argv[++i]) || undefined;
+    else if (a === '--data') args.data = argv[++i];
     else if (a === '--debug') args.debug = true;
     else args.rest.push(a);
   }
@@ -40,7 +44,9 @@ function parseArgs(argv: string[]) {
 
 async function main() {
   const argv = process.argv.slice(2);
-  if (!argv.length || argv[0] === '-h' || argv[0] === '--help' || argv[0] === 'help') {
+  // Like n8n: running it with nothing (or only options) starts the panel.
+  if (!argv.length || argv[0].startsWith('--port') || argv[0] === '-p' || argv[0] === '--data' || argv[0] === '--debug') argv.unshift('serve');
+  if (argv[0] === '-h' || argv[0] === '--help' || argv[0] === 'help') {
     console.log(HELP);
     return;
   }
@@ -50,6 +56,12 @@ async function main() {
   }
   const args = parseArgs(argv);
   const logger = consoleLogger(args.debug ? 'debug' : 'info');
+
+  if (args.cmd === 'serve') {
+    const { runServe } = await import('./server/index.js');
+    await runServe({ port: args.port, dataDir: args.data, version: VERSION, debug: args.debug });
+    return;
+  }
 
   if (args.cmd === 'init') {
     await runInit(args.rest[0]);

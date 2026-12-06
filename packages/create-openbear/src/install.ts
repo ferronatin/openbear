@@ -1,162 +1,106 @@
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { createServer } from 'node:net';
+import { homedir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
-import { bold, box, cardWidth, dim, gray, green, purple, width, wrapText, yellow } from './ansi.js';
+import { bold, box, cardWidth, dim, gray, green, purple, red, wrapText, yellow } from './ansi.js';
 import { bear } from './mascot.js';
-import { BACK, BAR, Cancelled, closePrompts, confirm, line, promptLanguage, select, spinner, text, type Back } from './prompts.js';
-import { GITIGNORE, PRESETS, renderConfig, renderEnv, renderKnowledge, renderPackage, type Answers, type Kind, type Lang, type Provider } from './templates.js';
+import { BACK, Cancelled, closePrompts, line, promptLanguage, select, spinner, text } from './prompts.js';
+import { composeFile, nodePackage, type Lang } from './templates.js';
 
 export interface InstallOptions {
   dir?: string;
+  /** Skip the questions: Docker when it's there, Node otherwise. */
   yes?: boolean;
-  skipInstall?: boolean;
   lang?: Lang;
+  port?: number;
+  /** Write the files but don't start anything (tests, CI). */
+  dryRun?: boolean;
   version: string;
-  /** Version of @openbear/cli written to package.json. */
+  /** Version of @openbear/cli used by the Node install. */
   cliVersion: string;
 }
 
-/** The words of the installer. Spanish speakers get the English screens and a Spanish agent. */
+type Method = 'docker' | 'node' | 'server';
+
 const T = {
   pt: {
     tagline: 'Seu atendente de IA no WhatsApp, open source.',
-    intro: 'Vamos criar o seu agente. Leva uns 2 minutos.',
-    dir: 'Em qual pasta criar o projeto?',
-    dirHint: 'Uma pasta nova é criada se não existir.',
-    dirFull: 'Essa pasta já tem um projeto OpenBear. Escolha outra.',
-    business: 'Qual é o nome do seu negócio?',
-    name: 'Como o atendente vai se chamar?',
-    kind: 'Qual é o tipo do negócio?',
-    kinds: { beauty: 'Barbearia, salão ou estética', food: 'Restaurante, lanchonete ou delivery', store: 'Loja ou e-commerce', health: 'Clínica ou consultório', other: 'Outro' } as Record<Kind, string>,
-    kindHint: 'Só para montar o knowledge.md inicial.',
-    ai: 'Qual IA vai responder os clientes?',
-    ais: {
-      chatgpt: ['ChatGPT', 'entra com a sua conta, sem chave de API'],
-      anthropic: ['Claude (Anthropic)', 'chave de API'],
-      openai: ['OpenAI', 'chave de API'],
-      openrouter: ['OpenRouter', 'centenas de modelos com uma chave'],
-      ollama: ['Ollama', 'roda no seu computador, grátis e offline']
-    } as Record<Provider, [string, string]>,
+    intro: 'Eu instalo e abro o painel. O resto você faz no navegador.',
+    how: 'Como você quer rodar o OpenBear?',
+    docker: ['Docker', 'mais simples de manter e atualizar'],
+    node: ['Node.js, sem Docker', 'roda direto neste computador'],
+    server: ['Num servidor (VPS)', 'mostra o comando de 1 linha, com HTTPS'],
     recommended: 'recomendado',
-    unofficial: 'O login do ChatGPT não é oficial: a OpenAI pode mudar isso sem aviso.',
-    key: (k: string) => `Cole a sua ${k}`,
-    keyHint: (url?: string) => `Fica só no arquivo .env.${url ? ` Crie em ${url}` : ''}`,
-    keyEmpty: 'Cole a chave (ou deixe para depois com Esc e volte).',
-    later: 'Deixar para depois',
-    model: 'Qual modelo?',
-    modelEmpty: 'Escreva o nome do modelo.',
-    owner: 'Seu WhatsApp (opcional)',
-    ownerHint: 'Só números, com DDI e DDD (ex.: 5511999999999). Você recebe um aviso quando um cliente pedir um humano.',
-    ownerBad: 'Use só números, com DDI (ex.: 5511999999999).',
-    groq: 'Chave da Groq para entender áudios (opcional)',
-    groqHint: 'Grátis em console.groq.com. Sem ela, o atendente pede para o cliente escrever.',
-    summary: 'Resumo',
-    rows: ['Pasta', 'Negócio', 'Atendente', 'Tipo', 'IA', 'Seu WhatsApp', 'Áudios'],
-    on: 'sim',
-    off: 'não',
-    none: '—',
-    go: 'Tudo certo? Criar o projeto?',
-    create: 'Criar',
-    change: 'Mudar alguma coisa',
-    cancel: 'Cancelar',
-    files: 'Criando os arquivos',
-    filesDone: (n: number) => `${n} arquivos criados`,
-    deps: (pm: string) => `Instalando as dependências com ${pm}`,
-    depsDone: 'Dependências instaladas',
-    depsFail: 'Não deu para instalar as dependências. Rode o install na pasta depois.',
-    login: 'Entrar na sua conta do ChatGPT agora?',
-    loginYes: 'Entrar agora',
-    loginNo: 'Depois',
-    done: 'Pronto! O seu agente está criado.',
-    next: 'Próximos passos',
-    steps: (cd: string, chatgpt: boolean, loggedIn: boolean, pm: string, installed: boolean) =>
-      [
-        cd && `cd ${cd}`,
-        !installed && `${pm} install`,
-        chatgpt && !loggedIn && 'npx openbear login     # entra no ChatGPT',
-        'edite o knowledge.md   # as informações do seu negócio',
-        `${pm} run chat           # conversa com ele no terminal`,
-        `${pm} start              # conecta no WhatsApp (QR code)`
-      ].filter(Boolean) as string[],
-    what: 'O que fazer agora?',
-    chat: 'Conversar com o atendente aqui no terminal',
-    whatsapp: 'Conectar o WhatsApp (mostra o QR code)',
-    exit: 'Sair',
-    bye: 'Até mais! 🐻',
-    cancelled: 'Instalação cancelada. Nada foi alterado.',
-    knowledgeTip: 'Dica: o atendente só responde com o que está no knowledge.md. Preencha antes de ligar no WhatsApp.'
+    noDocker: 'O Docker não está instalado (ou não está aberto). Instale o Docker Desktop em docker.com, abra e rode de novo, ou escolha Node.js.',
+    dockerOff: 'O Docker está instalado, mas não está rodando. Abra o Docker Desktop e tente de novo.',
+    folder: 'Em qual pasta instalar?',
+    folderHint: 'Ficam aqui a configuração e os dados (conversas, sessão do WhatsApp).',
+    port: 'Em qual porta o painel vai abrir?',
+    portBusy: (p: number) => `A porta ${p} já está em uso. Escolha outra.`,
+    portBad: 'Use um número entre 1024 e 65535.',
+    writing: 'Criando os arquivos',
+    written: (where: string) => `Arquivos em ${where}`,
+    pulling: 'Baixando a imagem do OpenBear (a primeira vez demora um pouco)',
+    pulled: 'Imagem pronta',
+    starting: 'Iniciando o OpenBear',
+    started: 'OpenBear rodando',
+    installing: (pm: string) => `Instalando com ${pm}`,
+    installed: 'Instalado',
+    failed: 'Não deu certo:',
+    waiting: 'Esperando o painel responder',
+    ready: 'O painel está no ar!',
+    open: 'Abra no navegador:',
+    opened: 'Abri o painel no seu navegador.',
+    next: 'No painel: crie a senha, escolha a IA e leia o QR code do WhatsApp.',
+    dockerCmds: ['docker compose logs -f   # ver os logs', 'docker compose pull && docker compose up -d   # atualizar', 'docker compose down   # parar'],
+    nodeKeep: 'Deixe esta janela aberta: fechar desliga o atendente. Ctrl+C para parar.',
+    nodeLater: (cd: string, pm: string) => [cd && `cd ${cd}`, `${pm} start   # liga de novo depois`].filter(Boolean) as string[],
+    serverTitle: 'No servidor (Ubuntu/Debian), rode:',
+    serverNotes: ['Instala o Docker se faltar, sobe o OpenBear e, com um domínio, o HTTPS.', 'No fim aparece o endereço do painel.'],
+    cancelled: 'Instalação cancelada. Nada foi alterado.'
   },
   en: {
     tagline: 'Your open source AI agent for WhatsApp.',
-    intro: 'Let’s create your agent. It takes about 2 minutes.',
-    dir: 'Where should the project go?',
-    dirHint: 'A new folder is created if it doesn’t exist.',
-    dirFull: 'That folder already has an OpenBear project. Pick another one.',
-    business: 'What’s the name of your business?',
-    name: 'What should the assistant be called?',
-    kind: 'What kind of business is it?',
-    kinds: { beauty: 'Barbershop, salon or spa', food: 'Restaurant or delivery', store: 'Store or e-commerce', health: 'Clinic or practice', other: 'Something else' } as Record<Kind, string>,
-    kindHint: 'Only used to shape the first knowledge.md.',
-    ai: 'Which AI answers your customers?',
-    ais: {
-      chatgpt: ['ChatGPT', 'sign in with your account, no API key'],
-      anthropic: ['Claude (Anthropic)', 'API key'],
-      openai: ['OpenAI', 'API key'],
-      openrouter: ['OpenRouter', 'hundreds of models with one key'],
-      ollama: ['Ollama', 'runs on your computer, free and offline']
-    } as Record<Provider, [string, string]>,
+    intro: 'I install it and open the panel. You do the rest in the browser.',
+    how: 'How do you want to run OpenBear?',
+    docker: ['Docker', 'easiest to keep running and update'],
+    node: ['Node.js, no Docker', 'runs right on this computer'],
+    server: ['On a server (VPS)', 'shows the one-line command, with HTTPS'],
     recommended: 'recommended',
-    unofficial: 'The ChatGPT login is unofficial: OpenAI may change it without notice.',
-    key: (k: string) => `Paste your ${k}`,
-    keyHint: (url?: string) => `It only goes into .env.${url ? ` Create one at ${url}` : ''}`,
-    keyEmpty: 'Paste the key (or press Esc and leave it for later).',
-    later: 'Leave it for later',
-    model: 'Which model?',
-    modelEmpty: 'Type the model name.',
-    owner: 'Your WhatsApp (optional)',
-    ownerHint: 'Digits with country code (e.g. 15551234567). You get an alert when a customer asks for a human.',
-    ownerBad: 'Digits only, with the country code (e.g. 15551234567).',
-    groq: 'Groq key to understand voice notes (optional)',
-    groqHint: 'Free at console.groq.com. Without it, the assistant asks customers to type.',
-    summary: 'Summary',
-    rows: ['Folder', 'Business', 'Assistant', 'Kind', 'AI', 'Your WhatsApp', 'Voice notes'],
-    on: 'yes',
-    off: 'no',
-    none: '—',
-    go: 'All good? Create the project?',
-    create: 'Create',
-    change: 'Change something',
-    cancel: 'Cancel',
-    files: 'Creating the files',
-    filesDone: (n: number) => `${n} files created`,
-    deps: (pm: string) => `Installing dependencies with ${pm}`,
-    depsDone: 'Dependencies installed',
-    depsFail: 'Could not install the dependencies. Run install in the folder later.',
-    login: 'Sign in to your ChatGPT account now?',
-    loginYes: 'Sign in now',
-    loginNo: 'Later',
-    done: 'Done! Your agent is ready.',
-    next: 'Next steps',
-    steps: (cd: string, chatgpt: boolean, loggedIn: boolean, pm: string, installed: boolean) =>
-      [
-        cd && `cd ${cd}`,
-        !installed && `${pm} install`,
-        chatgpt && !loggedIn && 'npx openbear login     # sign in to ChatGPT',
-        'edit knowledge.md      # your business info',
-        `${pm} run chat           # talk to it in the terminal`,
-        `${pm} start              # connect WhatsApp (QR code)`
-      ].filter(Boolean) as string[],
-    what: 'What now?',
-    chat: 'Talk to the assistant here in the terminal',
-    whatsapp: 'Connect WhatsApp (shows the QR code)',
-    exit: 'Exit',
-    bye: 'See you! 🐻',
-    cancelled: 'Setup cancelled. Nothing was changed.',
-    knowledgeTip: 'Tip: the assistant only answers from knowledge.md. Fill it in before going live on WhatsApp.'
+    noDocker: 'Docker isn’t installed (or isn’t open). Install Docker Desktop from docker.com, open it and run this again, or pick Node.js.',
+    dockerOff: 'Docker is installed but not running. Open Docker Desktop and try again.',
+    folder: 'Which folder should it go in?',
+    folderHint: 'The config and the data (chats, WhatsApp session) live here.',
+    port: 'Which port should the panel use?',
+    portBusy: (p: number) => `Port ${p} is already in use. Pick another one.`,
+    portBad: 'Use a number between 1024 and 65535.',
+    writing: 'Creating the files',
+    written: (where: string) => `Files in ${where}`,
+    pulling: 'Downloading the OpenBear image (the first time takes a bit)',
+    pulled: 'Image ready',
+    starting: 'Starting OpenBear',
+    started: 'OpenBear is running',
+    installing: (pm: string) => `Installing with ${pm}`,
+    installed: 'Installed',
+    failed: 'It didn’t work:',
+    waiting: 'Waiting for the panel',
+    ready: 'The panel is up!',
+    open: 'Open it in your browser:',
+    opened: 'I opened the panel in your browser.',
+    next: 'In the panel: create the password, pick the AI and scan the WhatsApp QR code.',
+    dockerCmds: ['docker compose logs -f   # see the logs', 'docker compose pull && docker compose up -d   # update', 'docker compose down   # stop'],
+    nodeKeep: 'Keep this window open: closing it stops the assistant. Ctrl+C to stop.',
+    nodeLater: (cd: string, pm: string) => [cd && `cd ${cd}`, `${pm} start   # start it again later`].filter(Boolean) as string[],
+    serverTitle: 'On the server (Ubuntu/Debian), run:',
+    serverNotes: ['Installs Docker if needed, starts OpenBear and, with a domain, HTTPS.', 'The panel address shows up at the end.'],
+    cancelled: 'Setup cancelled. Nothing was changed.'
   }
 };
 type Words = (typeof T)['pt'];
+
+export const INSTALL_SH = 'curl -fsSL https://raw.githubusercontent.com/ferronatin/openbear/main/install.sh | sudo bash';
 
 /** npm, pnpm, yarn or bun: whichever ran the installer. */
 export function packageManager(agent = process.env.npm_config_user_agent ?? ''): 'npm' | 'pnpm' | 'yarn' | 'bun' {
@@ -171,14 +115,65 @@ function guessLang(): Lang {
 
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 
+function run(cmd: string, args: string[], cwd: string, inherit = false): Promise<{ code: number; out: string }> {
+  return new Promise(done => {
+    const p = spawn(cmd, args, { cwd, stdio: inherit ? 'inherit' : ['ignore', 'pipe', 'pipe'], shell: process.platform === 'win32', env: inherit ? process.env : { ...process.env, FORCE_COLOR: '0' } });
+    let out = '';
+    const keep = (d: Buffer) => (out = (out + d.toString()).slice(-3000));
+    p.stdout?.on('data', keep);
+    p.stderr?.on('data', keep);
+    p.on('error', e => done({ code: 127, out: e.message }));
+    p.on('close', code => done({ code: code ?? 1, out }));
+  });
+}
+
+/** Is Docker there, and is its engine running? */
+export async function dockerState(): Promise<'ok' | 'missing' | 'stopped'> {
+  const v = await run('docker', ['compose', 'version'], process.cwd());
+  if (v.code !== 0) return 'missing';
+  const info = await run('docker', ['info', '--format', '{{.ServerVersion}}'], process.cwd());
+  return info.code === 0 ? 'ok' : 'stopped';
+}
+
+export function portFree(port: number): Promise<boolean> {
+  return new Promise(done => {
+    const s = createServer();
+    s.once('error', () => done(false));
+    s.listen(port, '0.0.0.0', () => s.close(() => done(true)));
+  });
+}
+
+export function openBrowser(url: string) {
+  const [bin, args] = process.platform === 'win32' ? ['cmd', ['/c', 'start', '""', url]] : process.platform === 'darwin' ? ['open', [url]] : ['xdg-open', [url]];
+  try {
+    spawn(bin, args, { stdio: 'ignore', detached: true, windowsHide: true }).on('error', () => undefined).unref();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function waitHealthy(url: string, ms = 90_000) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    try {
+      const r = await fetch(`${url}/healthz`, { signal: AbortSignal.timeout(2000) });
+      if (r.ok) return true;
+    } catch {
+      // not up yet
+    }
+    await sleep(1000);
+  }
+  return false;
+}
+
 /** The welcome card: the bear on the left, the words on the right. The bear blinks once. */
-async function welcome(version: string, tagline: string, intro: string) {
+async function welcome(version: string, w: Words) {
   const out = process.stdout;
   const card = (mood: 'idle' | 'blink') => {
-    const art = bear(mood);
-    const words = ['', `${bold(purple('OpenBear'))} ${dim(`v${version}`)}`, tagline, '', dim(intro), ''];
+    const words = ['', `${bold(purple('OpenBear'))} ${dim(`v${version}`)}`, w.tagline, '', dim(w.intro), ''];
     return box(
-      art.map((a, i) => `${a}   ${words[i] ?? ''}`),
+      bear(mood).map((a, i) => `${a}   ${words[i] ?? ''}`),
       { minWidth: Math.min(58, cardWidth()) }
     );
   };
@@ -191,190 +186,129 @@ async function welcome(version: string, tagline: string, intro: string) {
   }
 }
 
-function run(cmd: string, args: string[], cwd: string, inherit = false): Promise<{ code: number; tail: string }> {
-  return new Promise(done => {
-    const win = process.platform === 'win32';
-    const p = spawn(cmd, args, { cwd, stdio: inherit ? 'inherit' : ['ignore', 'pipe', 'pipe'], shell: win, env: { ...process.env, FORCE_COLOR: inherit ? process.env.FORCE_COLOR : '0' } });
-    let tail = '';
-    const keep = (d: Buffer) => (tail = (tail + d.toString()).slice(-2000));
-    p.stdout?.on('data', keep);
-    p.stderr?.on('data', keep);
-    p.on('error', e => done({ code: 1, tail: e.message }));
-    p.on('close', code => done({ code: code ?? 1, tail }));
-  });
+const cmdLine = (st: string) => {
+  const [cmd, comment] = st.split(/\s+#\s+/);
+  return `${purple('›')} ${bold(cmd.trimEnd())}${comment ? `  ${dim(`# ${comment}`)}` : ''}`;
+};
+
+function finalCard(w: Words, lines: string[], footer: string[] = []) {
+  const words = ['', bold(green(w.ready)), '', ...wrapText(w.next, Math.max(24, cardWidth() - 24))];
+  process.stdout.write(
+    `\n${box([...bear('happy').map((l, i) => `${l}   ${words[i] ?? ''}`), '', ...lines, ...(footer.length ? ['', ...footer] : [])], { minWidth: Math.min(58, cardWidth()) })}\n\n`
+  );
 }
 
-type Step = (a: Answers) => Promise<void | Back>;
+function showServer(w: Words) {
+  process.stdout.write(`\n${box([bold(w.serverTitle), '', `${purple('›')} ${bold(INSTALL_SH)}`, '', ...w.serverNotes.map(n => dim(n))], { minWidth: Math.min(58, cardWidth()) })}\n\n`);
+}
 
+function failWith(s: ReturnType<typeof spinner>, w: Words, out: string) {
+  s.stop(w.failed, false);
+  process.stdout.write(`${red(out.trim().split('\n').slice(-8).join('\n'))}\n\n`);
+  process.exitCode = 1;
+}
+
+function shortPath(dir: string) {
+  const rel = relative(process.cwd(), dir);
+  return !rel ? '.' : rel.startsWith('..') ? dir.replace(homedir(), '~') : rel;
+}
+const quoted = (p: string) => (p.includes(' ') ? `"${p}"` : p);
+
+/** Asks how to run OpenBear, installs it and opens the panel (where everything else is set up). */
 export async function install(opts: InstallOptions) {
-  const pm = packageManager();
+  let lang: Lang = opts.lang ?? guessLang();
+  const w = (): Words => (lang === 'pt' ? T.pt : (T.en as unknown as Words));
+  promptLanguage(lang);
   try {
-    const first = (opts.lang ?? guessLang()) === 'pt' ? T.pt : T.en;
-    promptLanguage(opts.lang ?? guessLang());
-    await welcome(opts.version, first.tagline, first.intro);
-    const a: Answers = {
-      dir: opts.dir ?? '',
-      lang: opts.lang ?? guessLang(),
-      business: '',
-      name: '',
-      kind: 'other',
-      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Sao_Paulo',
-      provider: 'chatgpt',
-      model: '',
-      apiKey: '',
-      owner: '',
-      groqKey: ''
-    };
-    const t = (): Words => (a.lang === 'pt' ? T.pt : (T.en as unknown as Words));
+    await welcome(opts.version, w());
+    const docker = await dockerState();
+    let method = (docker === 'ok' ? 'docker' : 'node') as Method;
+    let dir = opts.dir ?? '';
+    let port = opts.port ?? 3000;
 
-    if (opts.yes) {
-      a.dir ||= 'meu-openbear';
-      a.business = a.lang === 'pt' ? 'Minha Loja' : 'My Store';
-      a.name = 'Bia';
-    } else {
-      const steps: Step[] = [
-        async a => {
+    if (!opts.yes) {
+      // Each step returns 'back' (Esc), 'again' (ask the same thing again) or nothing (go on).
+      type R = 'back' | 'again' | void;
+      const steps: (() => Promise<R>)[] = [
+        async () => {
+          if (opts.lang) return;
           const v = await select<Lang>({
             message: 'Idioma · Language · Idioma',
             options: [
               { value: 'pt', label: 'Português (Brasil)' },
               { value: 'en', label: 'English' },
-              { value: 'es', label: 'Español', hint: 'agent in Spanish, setup in English' }
+              { value: 'es', label: 'Español', hint: 'setup in English' }
             ],
-            initial: a.lang
+            initial: lang
           });
-          if (v !== BACK) a.lang = v;
-          promptLanguage(a.lang);
+          if (v !== BACK) lang = v;
+          promptLanguage(lang);
         },
-        async a => {
-          if (opts.dir) return;
-          const v = await text({
-            message: t().dir,
-            hint: t().dirHint,
-            initial: a.dir || (a.lang === 'pt' ? 'meu-openbear' : 'my-openbear'),
-            validate: v => (!v ? t().dirHint : existsSync(join(resolve(v), 'openbear.config.ts')) ? t().dirFull : undefined),
-            canGoBack: true
-          });
-          if (v === BACK) return BACK;
-          a.dir = v;
-        },
-        async a => {
-          const v = await text({ message: t().business, initial: a.business || undefined, placeholder: a.lang === 'pt' ? 'Barbearia do Léo' : 'Leo’s Barbershop', validate: v => (v ? undefined : t().business), canGoBack: true });
-          if (v === BACK) return BACK;
-          a.business = v;
-        },
-        async a => {
-          const v = await text({ message: t().name, initial: a.name || 'Bia', canGoBack: true, validate: v => (v ? undefined : t().name) });
-          if (v === BACK) return BACK;
-          a.name = v;
-        },
-        async a => {
-          const v = await select<Kind>({ message: t().kind, options: (Object.keys(t().kinds) as Kind[]).map(k => ({ value: k, label: t().kinds[k] })), initial: a.kind, canGoBack: true });
-          if (v === BACK) return BACK;
-          a.kind = v;
-        },
-        async a => {
-          const v = await select<Provider>({
-            message: t().ai,
-            options: (Object.keys(t().ais) as Provider[]).map(p => ({ value: p, label: t().ais[p][0], hint: t().ais[p][1], ...(p === 'chatgpt' ? { badge: t().recommended } : {}) })),
-            initial: a.provider,
-            canGoBack: true
-          });
-          if (v === BACK) return BACK;
-          if (v !== a.provider) {
-            a.apiKey = '';
-            a.model = PRESETS[v].model;
-          }
-          a.provider = v;
-          if (v === 'chatgpt') {
-            line(yellow(`▲ ${t().unofficial}`));
-            line();
-          }
-        },
-        async a => {
-          const p = PRESETS[a.provider];
-          if (!p.envKey) return;
-          const v = await text({ message: t().key(p.envKey), hint: t().keyHint(p.keyUrl), initial: a.apiKey || undefined, secret: true, canGoBack: true });
-          if (v === BACK) return BACK;
-          a.apiKey = v;
-        },
-        async a => {
-          if (a.provider === 'chatgpt') return;
-          const placeholder = a.provider === 'openrouter' ? 'openai/gpt-5-mini' : a.provider === 'openai' ? 'gpt-5-mini' : '';
-          const v = await text({ message: t().model, initial: a.model || PRESETS[a.provider].model || undefined, placeholder, canGoBack: true, validate: v => (v ? undefined : t().modelEmpty) });
-          if (v === BACK) return BACK;
-          a.model = v;
-        },
-        async a => {
-          const v = await text({
-            message: t().owner,
-            hint: t().ownerHint,
-            initial: a.owner || undefined,
-            placeholder: a.lang === 'pt' ? '5511999999999' : '15551234567',
-            canGoBack: true,
-            validate: v => (!v || /^\+?[\d\s()-]{10,20}$/.test(v) ? undefined : t().ownerBad)
-          });
-          if (v === BACK) return BACK;
-          a.owner = v.replace(/\D/g, '');
-        },
-        async a => {
-          if (a.provider === 'openai') return; // OpenAI keys transcribe audio already.
-          const v = await text({ message: t().groq, hint: t().groqHint, initial: a.groqKey || undefined, secret: true, canGoBack: true });
-          if (v === BACK) return BACK;
-          a.groqKey = v;
-        },
-        async a => {
-          const w = t();
-          const rows: [string, string][] = [
-            [w.rows[0], relative(process.cwd(), resolve(a.dir)) || '.'],
-            [w.rows[1], a.business],
-            [w.rows[2], a.name],
-            [w.rows[3], w.kinds[a.kind]],
-            [w.rows[4], `${w.ais[a.provider][0]}${a.model ? dim(` · ${a.model}`) : ''}${PRESETS[a.provider].envKey ? (a.apiKey ? green(' · 🔑') : yellow(` · ${w.later.toLowerCase()}`)) : ''}`],
-            [w.rows[5], a.owner || w.none],
-            [w.rows[6], a.provider === 'openai' || a.groqKey ? w.on : w.off]
-          ];
-          const label = Math.max(...rows.map(r => width(r[0])));
-          process.stdout.write(
-            `${box(
-              [bold(w.summary), '', ...rows.map(([k, v]) => `${gray(k.padEnd(label))}  ${v}`)],
-              { color: gray, minWidth: 44 }
-            )
-              .split('\n')
-              .map(l => `${BAR}  ${l}`)
-              .join('\n')}\n${BAR}\n`
-          );
-          const v = await select<'go' | 'change' | 'cancel'>({
-            message: w.go,
+        async () => {
+          const ww = w();
+          const v = await select<Method>({
+            message: ww.how,
             options: [
-              { value: 'go', label: w.create },
-              { value: 'change', label: w.change },
-              { value: 'cancel', label: w.cancel }
+              { value: 'docker', label: ww.docker[0], hint: docker === 'ok' ? ww.docker[1] : yellow(docker === 'stopped' ? ww.dockerOff : ww.noDocker.split('.')[0]), badge: ww.recommended },
+              { value: 'node', label: ww.node[0], hint: ww.node[1] },
+              { value: 'server', label: ww.server[0], hint: ww.server[1] }
             ],
-            canGoBack: true
+            initial: method,
+            canGoBack: !opts.lang
           });
-          if (v === BACK || v === 'change') return BACK;
-          if (v === 'cancel') throw new Cancelled();
+          if (v === BACK) return 'back';
+          if (v === 'docker' && docker !== 'ok') {
+            line(yellow(`▲ ${docker === 'missing' ? ww.noDocker : ww.dockerOff}`));
+            line();
+            return 'again';
+          }
+          method = v;
+        },
+        async () => {
+          if (method === 'server') return;
+          const v = await text({ message: w().folder, hint: w().folderHint, initial: dir || join(homedir(), 'openbear'), canGoBack: true, validate: v => (v ? undefined : w().folderHint) });
+          if (v === BACK) return 'back';
+          dir = v;
+        },
+        async () => {
+          if (method === 'server') return;
+          const v = await text({
+            message: w().port,
+            initial: String(port),
+            canGoBack: true,
+            validate: v => {
+              const n = Number(v);
+              return Number.isInteger(n) && n >= 1024 && n <= 65535 ? undefined : w().portBad;
+            }
+          });
+          if (v === BACK) return 'back';
+          port = Number(v);
+          if (!(await portFree(port))) {
+            line(yellow(`▲ ${w().portBusy(port)}`));
+            line();
+            return 'again';
+          }
         }
       ];
-      // Esc goes back one step (skipping steps that had nothing to ask).
       const asked: number[] = [];
       for (let i = 0; i < steps.length; ) {
-        const r = await steps[i](a);
-        if (r === BACK) {
-          i = asked.pop() ?? 0;
-          continue;
+        const r = await steps[i]();
+        if (r === 'back') i = asked.pop() ?? 0;
+        else if (r !== 'again') {
+          asked.push(i);
+          i++;
         }
-        asked.push(i);
-        i++;
       }
     }
     closePrompts();
-    await create(a, opts, pm);
+    dir = resolve(dir || join(homedir(), 'openbear'));
+    if (method === 'server') return showServer(w());
+    if (method === 'docker') return await viaDocker(dir, port, w(), opts);
+    return await viaNode(dir, port, w(), opts);
   } catch (error) {
     closePrompts();
     if (error instanceof Cancelled) {
-      process.stdout.write(`\n${gray('└')}  ${dim(guessLang() === 'pt' ? T.pt.cancelled : T.en.cancelled)}\n\n`);
+      process.stdout.write(`\n${gray('└')}  ${dim(w().cancelled)}\n\n`);
       process.exitCode = 130;
       return;
     }
@@ -382,99 +316,63 @@ export async function install(opts: InstallOptions) {
   }
 }
 
-async function create(a: Answers, opts: InstallOptions, pm: ReturnType<typeof packageManager>) {
-  const w = a.lang === 'pt' ? T.pt : (T.en as unknown as Words);
-  const root = resolve(a.dir);
+async function viaDocker(dir: string, port: number, w: Words, opts: InstallOptions) {
   const s = spinner();
+  s.start(w.writing);
+  await mkdir(dir, { recursive: true });
+  await writeFile(join(dir, 'docker-compose.yml'), composeFile(port, Intl.DateTimeFormat().resolvedOptions().timeZone));
+  s.stop(w.written(shortPath(dir)));
+  if (opts.dryRun) return;
 
-  s.start(w.files);
-  await mkdir(root, { recursive: true });
-  const written: string[] = [];
-  const put = async (name: string, content: string, keep = false) => {
-    if (keep && existsSync(join(root, name))) return;
-    await writeFile(join(root, name), content);
-    written.push(name);
-  };
-  await put('openbear.config.ts', renderConfig(a));
-  await put('knowledge.md', renderKnowledge(a), true);
-  await put('.env', renderEnv(a), true);
-  await put('package.json', renderPackage(a, opts.cliVersion), true);
-  const gi = join(root, '.gitignore');
-  const giText = existsSync(gi) ? await readFile(gi, 'utf8') : '';
-  const need = GITIGNORE.filter(l => !giText.split(/\r?\n/).includes(l));
-  if (need.length) await put('.gitignore', `${giText}${giText && !giText.endsWith('\n') ? '\n' : ''}${need.join('\n')}\n`);
-  await sleep(250);
-  s.stop(`${w.filesDone(written.length)} ${dim(written.join(' · '))}`);
+  const p = spinner();
+  p.start(w.pulling);
+  const pull = await run('docker', ['compose', 'pull', '-q'], dir);
+  if (pull.code !== 0) return failWith(p, w, pull.out);
+  p.stop(w.pulled);
 
-  let installed = false;
-  if (!opts.skipInstall) {
-    const d = spinner();
-    d.start(w.deps(pm));
-    const r = await run(pm, ['install'], root);
-    installed = r.code === 0;
-    if (installed) d.stop(w.depsDone);
-    else {
-      d.stop(w.depsFail, false);
-      process.stdout.write(`${dim(r.tail.trim().split('\n').slice(-6).join('\n'))}\n`);
-    }
-  }
+  const up = spinner();
+  up.start(w.starting);
+  const r = await run('docker', ['compose', 'up', '-d'], dir);
+  if (r.code !== 0) return failWith(up, w, r.out);
+  up.stop(w.started);
 
-  let loggedIn = false;
-  if (a.provider === 'chatgpt' && installed && !opts.yes && process.stdin.isTTY) {
-    process.stdout.write(`${BAR}\n`);
-    const v = await confirm({ message: w.login, yes: w.loginYes, no: w.loginNo });
-    closePrompts();
-    if (v === true) {
-      process.stdout.write('\n');
-      loggedIn = (await run('npx', ['--no-install', 'openbear', 'login'], root, true)).code === 0;
-      process.stdout.write('\n');
-    }
-  }
-
-  // The happy bear and the next steps.
-  const cd = relative(process.cwd(), root);
-  const art = bear('happy');
-  const words = ['', bold(green(w.done)), '', `${bold(w.next)}:`];
-  const steps = w.steps(cd && cd !== '.' ? (cd.includes(' ') ? `"${cd}"` : cd) : '', a.provider === 'chatgpt', loggedIn, pm, installed);
-  process.stdout.write(
-    `\n${box(
-      [
-        ...art.map((l, i) => `${l}   ${words[i] ?? ''}`),
-        '',
-        ...steps.map(st => {
-          const [cmd, comment] = st.split(/\s+#\s+/);
-          return `${purple('›')} ${bold(cmd.trimEnd().padEnd(24))}${comment ? dim(`# ${comment}`) : ''}`;
-        }),
-        '',
-        ...wrapText(w.knowledgeTip, cardWidth() - 2).map(l => dim(l))
-      ],
-      { minWidth: Math.min(58, cardWidth()) }
-    )}\n\n`
-  );
-
-  if (!installed || opts.yes || !process.stdin.isTTY) return;
-  const next = await select<'chat' | 'start' | 'exit'>({
-    message: w.what,
-    options: [
-      { value: 'chat', label: w.chat, hint: `${pm} run chat` },
-      { value: 'start', label: w.whatsapp, hint: `${pm} start` },
-      { value: 'exit', label: w.exit }
-    ]
-  });
-  closePrompts();
-  if (next === 'chat' || next === 'start') {
-    process.stdout.write('\n');
-    await run(pm, next === 'chat' ? ['run', 'chat'] : ['start'], root, true);
-  } else process.stdout.write(`${gray('└')}  ${w.bye}\n\n`);
+  const url = `http://localhost:${port}`;
+  const h = spinner();
+  h.start(w.waiting);
+  const ok = await waitHealthy(url);
+  h.stop(ok ? w.ready : w.waiting, ok ? true : 'warn');
+  const opened = ok && openBrowser(url);
+  finalCard(w, [`${w.open} ${bold(purple(url))}`, ...(opened ? [dim(w.opened)] : [])], [cmdLine(`cd ${quoted(shortPath(dir))}`), ...w.dockerCmds.map(cmdLine)]);
 }
 
-/** Used by tests: the files a run would write, without prompts. */
-export async function writeProject(a: Answers, cliVersion: string) {
-  const root = resolve(a.dir);
-  await mkdir(root, { recursive: true });
-  await writeFile(join(root, 'openbear.config.ts'), renderConfig(a));
-  await writeFile(join(root, 'knowledge.md'), renderKnowledge(a));
-  await writeFile(join(root, '.env'), renderEnv(a));
-  await writeFile(join(root, 'package.json'), renderPackage(a, cliVersion));
-  return readdir(root);
+async function viaNode(dir: string, port: number, w: Words, opts: InstallOptions) {
+  const pm = packageManager();
+  const s = spinner();
+  s.start(w.writing);
+  await mkdir(dir, { recursive: true });
+  const pkgPath = join(dir, 'package.json');
+  if (!existsSync(pkgPath)) await writeFile(pkgPath, nodePackage(opts.cliVersion, port));
+  else {
+    // An existing folder: only make sure the start script and the dependency are there.
+    const pkg = JSON.parse(await readFile(pkgPath, 'utf8'));
+    pkg.scripts = { ...pkg.scripts, start: `openbear serve --port ${port} --data ./data` };
+    pkg.dependencies = { ...pkg.dependencies, '@openbear/cli': `^${opts.cliVersion}` };
+    await writeFile(pkgPath, `${JSON.stringify(pkg, null, 2)}\n`);
+  }
+  if (!existsSync(join(dir, '.gitignore'))) await writeFile(join(dir, '.gitignore'), 'node_modules/\ndata/\n');
+  s.stop(w.written(shortPath(dir)));
+  if (opts.dryRun) return;
+
+  const i = spinner();
+  i.start(w.installing(pm));
+  const r = await run(pm, ['install'], dir);
+  if (r.code !== 0) return failWith(i, w, r.out);
+  i.stop(w.installed);
+
+  const url = `http://localhost:${port}`;
+  const cd = shortPath(dir);
+  finalCard(w, [`${w.open} ${bold(purple(url))}`, ...wrapText(w.nodeKeep, cardWidth() - 2).map(l => dim(l))], w.nodeLater(cd !== '.' ? quoted(cd) : '', pm).map(cmdLine));
+  // Opens the browser once the panel answers; the server keeps running in this window.
+  void waitHealthy(url, 60_000).then(ok => ok && openBrowser(url));
+  await run(pm, ['start'], dir, true);
 }
