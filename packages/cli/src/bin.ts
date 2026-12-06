@@ -13,7 +13,7 @@ const VERSION: string = createRequire(import.meta.url)('../package.json').versio
 const HELP = `\x1b[35m🐻 OpenBear ${VERSION}\x1b[0m — open source AI agent for WhatsApp
 
 Usage:
-  openbear init [dir]      Create openbear.config.ts, knowledge.md and .env
+  openbear init [dir]      Create a new agent, step by step (same as: npm create openbear@latest)
   openbear chat            Talk to your agent in the terminal (nothing is sent to WhatsApp)
   openbear start           Connect to WhatsApp and start answering
   openbear login           Use your ChatGPT account instead of an API key (unofficial)
@@ -52,7 +52,7 @@ async function main() {
   const logger = consoleLogger(args.debug ? 'debug' : 'info');
 
   if (args.cmd === 'init') {
-    await runInit(args.rest[0] ?? '.');
+    await runInit(args.rest[0]);
     return;
   }
 

@@ -2,28 +2,7 @@ import { mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { renderConfig, renderKnowledge } from './init.js';
 import { loadConfig } from './load.js';
-
-describe('init templates', () => {
-  it('renders a Portuguese config with presets', () => {
-    const out = renderConfig({
-      name: 'Bia',
-      business: 'Barbearia do Leo',
-      language: 'pt-BR',
-      timezone: 'America/Sao_Paulo',
-      provider: 'ollama',
-      model: 'llama3.1',
-      apiKey: '',
-      owner: '5511999990000'
-    });
-    expect(out).toContain(`import { defineConfig } from '@openbear/cli';`);
-    expect(out).toContain('baseURL: "http://localhost:11434/v1"');
-    expect(out).toContain('atendente virtual de Barbearia do Leo');
-    expect(out).toContain('owners: ["5511999990000"]');
-    expect(renderKnowledge({ business: 'Barbearia do Leo', language: 'pt-BR' })).toContain('Horário de funcionamento');
-  });
-});
 
 describe('loadConfig', () => {
   it('loads a TypeScript config and the .env file', async () => {
