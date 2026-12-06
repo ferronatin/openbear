@@ -1,0 +1,37 @@
+{
+  "name": "create-openbear",
+  "version": "0.2.0",
+  "openbearCli": "0.2.0",
+  "description": "Create an OpenBear agent (open source AI for WhatsApp) in 2 minutes: npm create openbear@latest",
+  "license": "MIT",
+  "author": "Felipe Ferronato Krokoiz <felipeferronato394@gmail.com>",
+  "homepage": "https://github.com/ferronatin/openbear#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ferronatin/openbear.git",
+    "directory": "packages/create-openbear"
+  },
+  "type": "module",
+  "bin": {
+    "create-openbear": "dist/bin.js"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "keywords": ["openbear", "whatsapp", "ai", "agent", "create", "installer"],
+  "engines": {
+    "node": ">=20"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

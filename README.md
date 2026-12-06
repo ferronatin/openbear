@@ -23,8 +23,12 @@
 ## Quickstart
 
 ```bash
-npx @openbear/cli init   # answers a few questions, creates the config
-npm install
+npm create openbear@latest
+```
+
+The installer asks a few questions (business, assistant name, which AI), creates the project, installs it and signs you in to ChatGPT if you pick that. Then:
+
+```bash
 npm run chat             # try it in the terminal first
 npm start                # scan the QR code with WhatsApp (add --debug for verbose logs)
 ```
@@ -116,7 +120,7 @@ Each contact gets its own queue, history and facts. The agent only states what's
 
 ## Configure
 
-`npx @openbear/cli init` creates `openbear.config.ts`, `knowledge.md` and `.env`:
+`npm create openbear@latest` (or `npx openbear init`) creates `openbear.config.ts`, `knowledge.md` and `.env`:
 
 ```ts
 import { readFileSync } from 'node:fs';

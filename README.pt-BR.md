@@ -23,8 +23,12 @@
 ## Começo rápido
 
 ```bash
-npx @openbear/cli init   # responde algumas perguntas e cria a configuração
-npm install
+npm create openbear@latest
+```
+
+O instalador faz algumas perguntas (negócio, nome do atendente, qual IA), cria o projeto, instala tudo e já entra no ChatGPT se você escolher essa opção. Depois:
+
+```bash
 npm run chat             # testa no terminal primeiro
 npm start                # escaneie o QR code com o WhatsApp (--debug pra logs detalhados)
 ```
@@ -116,7 +120,7 @@ Cada contato tem sua própria fila, histórico e fatos. O agente só afirma o qu
 
 ## Configuração
 
-`npx @openbear/cli init` cria `openbear.config.ts`, `knowledge.md` e `.env`:
+`npm create openbear@latest` (ou `npx openbear init`) cria `openbear.config.ts`, `knowledge.md` e `.env`:
 
 ```ts
 import { readFileSync } from 'node:fs';
